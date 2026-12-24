@@ -3,7 +3,7 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { z } from 'zod';
 import { AppError, addToCart, cancelOrder, getMenu, placeOrder, previewOrder, searchRestaurants, trackOrder, viewCart } from './commerce.ts';
 
-const dishSchema = z.object({ id: z.string(), restaurant_id: z.string(), name: z.string(), price: z.number(), is_veg: z.boolean(), is_jain: z.boolean(), egg_only: z.boolean(), spice: z.number(), allergens: z.array(z.string()).nullable(), prep_minutes: z.number(), available: z.boolean(), eligible: z.boolean() });
+const dishSchema = z.object({ id: z.string(), restaurant_id: z.string(), name: z.string(), price: z.number(), is_veg: z.boolean(), is_jain: z.boolean(), egg_only: z.boolean(), spice: z.number(), rating: z.number(), allergens: z.array(z.string()).nullable(), prep_minutes: z.number(), available: z.boolean(), eligible: z.boolean() });
 const cartSchema = z.object({ version: z.number(), restaurant: z.object({ id: z.string(), name: z.string(), is_open: z.boolean() }).nullable(), items: z.array(dishSchema.extend({ quantity: z.number(), line_total: z.number() })), subtotal: z.number(), delivery_fee: z.number(), service_fee: z.number(), total: z.number(), budget: z.number(), eta_minutes: z.number().nullable() });
 const orderSchema = z.object({ id: z.string(), status: z.string(), total: z.number(), address: z.string(), eta_minutes: z.number(), created_at: z.string(), items: z.array(z.object({ dish_id: z.string(), name: z.string(), price: z.number(), quantity: z.number() })), events: z.array(z.object({ status: z.string(), at: z.string() })) });
 const result = <T>(value: T) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value) }], structuredContent: value as Record<string, unknown> });
@@ -22,7 +22,7 @@ export const mcpHandler = createMcpHandler(({ authInfo }) => {
 
   server.registerTool('search_restaurants', {
     description: 'Search safe dishes and restaurants in the user city. ETA includes preparation and distance travel time.',
-    inputSchema: z.object({ city: z.string().optional(), cuisine: z.string().optional(), veg: z.boolean().optional(), max_price: z.number().nonnegative().optional(), min_rating: z.number().min(0).max(5).optional(), max_eta: z.number().positive().optional(), max_spice: z.number().min(0).max(5).optional(), query: z.string().optional(), exclude_allergens: z.array(z.string()).optional(), requested_diet: z.enum(['veg','jain','eggetarian','nonveg']).optional() }),
+    inputSchema: z.object({ city: z.string().optional(), cuisine: z.string().optional(), veg: z.boolean().optional(), max_price: z.number().nonnegative().optional(), min_rating: z.number().min(0).max(5).optional(), max_eta: z.number().positive().optional(), max_spice: z.number().min(0).max(5).optional(), query: z.string().optional(), category: z.enum(['chaat','dessert','meal','light']).optional(), exclude_allergens: z.array(z.string()).optional(), requested_diet: z.enum(['veg','jain','eggetarian','nonveg']).optional() }),
     outputSchema: z.object({ restaurants: z.array(z.object({ id: z.string(), name: z.string(), city: z.string(), cuisine: z.string(), rating: z.number(), is_open: z.boolean(), dishes: z.array(dishSchema.extend({ eta_minutes: z.number() })) })) })
   }, async input => safe(() => ({ restaurants: searchRestaurants(uid(), input) })));
   server.registerTool('get_menu', {

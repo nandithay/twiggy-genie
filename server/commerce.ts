@@ -7,7 +7,7 @@ export class AppError extends Error {
   constructor(public code: string, message: string, public status = 400) { super(message); }
 }
 type RestaurantRow = { id: string; name: string; city: string; cuisine: string; rating: number; lat: number; lng: number; is_open: number };
-type DishRow = { id: string; restaurant_id: string; name: string; price_paise: number; is_veg: number; is_jain: number; egg_only: number; spice: number; allergens: string | null; prep_minutes: number; available: number };
+type DishRow = { id: string; restaurant_id: string; name: string; price_paise: number; is_veg: number; is_jain: number; egg_only: number; spice: number; allergens: string | null; prep_minutes: number; available: number; rating: number };
 type CartRow = { user_id: string; restaurant_id: string | null; version: number; excluded_allergens: string; requested_diet: Diet | null };
 type CartItemRow = DishRow & { quantity: number };
 type SafetyProfile = Profile & { requested_diet?: Diet };
@@ -34,7 +34,7 @@ function restaurant(id: string): RestaurantRow {
   return row;
 }
 function dish(id: string): DishRow {
-  const row = db.prepare('SELECT id,restaurant_id,name,price_paise,is_veg,is_jain,egg_only,spice,allergens,prep_minutes,available FROM dishes WHERE id=?').get(id) as DishRow | undefined;
+  const row = db.prepare('SELECT id,restaurant_id,name,price_paise,is_veg,is_jain,egg_only,spice,allergens,prep_minutes,available,rating FROM dishes WHERE id=?').get(id) as DishRow | undefined;
   if (!row) throw new AppError('DISH_NOT_FOUND', 'Dish not found', 404);
   return row;
 }
@@ -42,7 +42,7 @@ function cartRow(userId: string): CartRow {
   return db.prepare('SELECT * FROM carts WHERE user_id=?').get(userId) as CartRow;
 }
 function items(userId: string): CartItemRow[] {
-  return db.prepare(`SELECT d.id,d.restaurant_id,d.name,d.price_paise,d.is_veg,d.is_jain,d.egg_only,d.spice,d.allergens,d.prep_minutes,d.available,ci.quantity
+  return db.prepare(`SELECT d.id,d.restaurant_id,d.name,d.price_paise,d.is_veg,d.is_jain,d.egg_only,d.spice,d.allergens,d.prep_minutes,d.available,d.rating,ci.quantity
     FROM cart_items ci JOIN dishes d ON d.id=ci.dish_id WHERE ci.user_id=? ORDER BY d.name`).all(userId) as CartItemRow[];
 }
 function effectiveProfile(userId: string): SafetyProfile {
@@ -77,10 +77,18 @@ function publicDish(item: DishRow, profile: SafetyProfile) {
   const safety = eligible(profile, item);
   return { id: item.id, restaurant_id: item.restaurant_id, name: item.name, price: rupees(item.price_paise),
     is_veg: Boolean(item.is_veg), is_jain: Boolean(item.is_jain), egg_only: Boolean(item.egg_only),
-    spice: item.spice, allergens: item.allergens === null ? null : jsonArray(item.allergens),
+    spice: item.spice, rating: item.rating, allergens: item.allergens === null ? null : jsonArray(item.allergens),
     prep_minutes: item.prep_minutes, available: Boolean(item.available), eligible: safety.ok };
 }
-export function searchRestaurants(userId: string, filters: { city?: string; cuisine?: string; veg?: boolean; max_price?: number; min_rating?: number; max_eta?: number; max_spice?: number; query?: string; exclude_allergens?: string[]; requested_diet?: Diet } = {}) {
+type FoodCategory = 'chaat' | 'dessert' | 'meal' | 'light';
+function matchesCategory(name: string, category: FoodCategory): boolean {
+  const value = name.toLowerCase();
+  if (category === 'chaat') return /chaat|pani puri|bhel puri|dahi puri|sev puri|samosa|dabeli|vada pav/.test(value);
+  if (category === 'dessert') return /rasmalai|gulab jamun|brownie|custard|kheer|halwa|kulfi|ice cream|chikki|ladoo|jalebi|cake/.test(value);
+  if (category === 'light') return /salad|khichdi|idli|upma|sprouts|soup|vada|dosa/.test(value);
+  return /biryani|thali|curry|rice|noodles|khichdi|bowl|dosa|paneer|chicken|fish/.test(value);
+}
+export function searchRestaurants(userId: string, filters: { city?: string; cuisine?: string; veg?: boolean; max_price?: number; min_rating?: number; max_eta?: number; max_spice?: number; query?: string; category?: FoodCategory; exclude_allergens?: string[]; requested_diet?: Diet } = {}) {
   const profile = effectiveProfile(userId);
   profile.allergens = normalizeAllergens([...profile.allergens, ...(filters.exclude_allergens || [])]);
   if (filters.requested_diet) profile.requested_diet = stricterDiet(profile.requested_diet, filters.requested_diet);
@@ -90,18 +98,19 @@ export function searchRestaurants(userId: string, filters: { city?: string; cuis
   return restaurants.flatMap(r => {
     if (filters.cuisine && !r.cuisine.toLowerCase().includes(filters.cuisine.toLowerCase())) return [];
     if (filters.min_rating != null && r.rating < filters.min_rating) return [];
-    const ds = db.prepare('SELECT id,restaurant_id,name,price_paise,is_veg,is_jain,egg_only,spice,allergens,prep_minutes,available FROM dishes WHERE restaurant_id=?').all(r.id) as DishRow[];
+    const ds = db.prepare('SELECT id,restaurant_id,name,price_paise,is_veg,is_jain,egg_only,spice,allergens,prep_minutes,available,rating FROM dishes WHERE restaurant_id=?').all(r.id) as DishRow[];
     const matching = ds.filter(d => {
       if (!d.available || !eligible(profile, d).ok) return false;
       if (filters.veg && !d.is_veg) return false;
       if (filters.max_price != null && d.price_paise > filters.max_price * 100) return false;
       if (filters.max_spice != null && d.spice > filters.max_spice) return false;
+      if (filters.category && !matchesCategory(d.name, filters.category)) return false;
       if (filters.query && !(d.name + ' ' + r.name + ' ' + r.cuisine).toLowerCase().includes(filters.query.toLowerCase())) return false;
       if (filters.max_eta != null && d.prep_minutes + travelMinutes(profile, r) > filters.max_eta) return false;
       return true;
     });
     if (!matching.length) return [];
-    matching.sort((a, b) => a.price_paise - b.price_paise);
+    matching.sort((a, b) => b.rating - a.rating || a.prep_minutes - b.prep_minutes || a.price_paise - b.price_paise);
     return [{ id: r.id, name: r.name, city: r.city, cuisine: r.cuisine, rating: r.rating, is_open: Boolean(r.is_open),
       dishes: matching.slice(0, 5).map(d => ({ ...publicDish(d, profile), eta_minutes: d.prep_minutes + travelMinutes(profile, r) })) }];
   }).sort((a, b) => Number(b.is_open) - Number(a.is_open) || b.rating - a.rating);
@@ -109,7 +118,7 @@ export function searchRestaurants(userId: string, filters: { city?: string; cuis
 export function getMenu(userId: string, restaurantId: string) {
   const profile = effectiveProfile(userId), r = restaurant(restaurantId);
   if (r.city.toLowerCase() !== profile.city.toLowerCase()) throw new AppError('CITY_MISMATCH', 'Restaurant is outside your city');
-  const ds = db.prepare('SELECT id,restaurant_id,name,price_paise,is_veg,is_jain,egg_only,spice,allergens,prep_minutes,available FROM dishes WHERE restaurant_id=? ORDER BY name').all(r.id) as DishRow[];
+  const ds = db.prepare('SELECT id,restaurant_id,name,price_paise,is_veg,is_jain,egg_only,spice,allergens,prep_minutes,available,rating FROM dishes WHERE restaurant_id=? ORDER BY name').all(r.id) as DishRow[];
   return { restaurant: { id: r.id, name: r.name, city: r.city, cuisine: r.cuisine, rating: r.rating, is_open: Boolean(r.is_open) },
     dishes: ds.map(d => ({ ...publicDish(d, profile), eta_minutes: d.prep_minutes + travelMinutes(profile, r) })) };
 }

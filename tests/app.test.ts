@@ -79,6 +79,21 @@ test('seed, auth, MCP safety and confirmation flow', async () => {
     const acknowledged = (await expensiveClient.callTool({ name: 'preview_order', arguments: { challenge_id: highPreview.high_value_challenge_id, acknowledge_high_value: true } })).structuredContent as { confirmation_id: string };
     assert.ok(acknowledged.confirmation_id);
     await expensiveClient.close();
+    const hyderabad = await post('/api/eval/token', { diet: 'nonveg', allergens: [], city: 'Hyderabad', budget: 500 });
+    const dosa = db.prepare("SELECT d.id FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Hyderabad' AND r.is_open=1 AND d.name LIKE '%Masala Dosa%' LIMIT 1").get() as { id: string };
+    const originalCart = await post('/api/cart/items', { dish_id: dosa.id, quantity: 1 }, hyderabad.body.token);
+    for (const [prompt, expected] of [
+      ['i need good chat near me', /chaat options/i],
+      ['what is availability', /available options/i],
+      ['something sweet', /could not find any available desserts/i]
+    ] as const) {
+      const response = await post('/api/chat', { message: prompt }, hyderabad.body.token);
+      assert.equal(response.status, 200);
+      assert.match(response.body.reply, expected);
+      assert.doesNotMatch(response.body.reply, /Cart preview|Masala Dosa/i);
+      assert.equal(response.body.cart.version, originalCart.body.version);
+      assert.equal(response.body.cart.items[0].id, dosa.id);
+    }
     await otherClient.close();
     await client.close();
   } finally {
