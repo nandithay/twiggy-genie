@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const mode = process.argv.includes('--mode=gemini') ? 'Gemini' : 'deterministic local fallback';
-if (mode === 'Gemini' && !process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is required for the Gemini eval');
+if (mode === 'Gemini' && !process.env.GEMINI_API_KEY?.trim()) throw new Error('GEMINI_API_KEY is required for the Gemini eval');
 if (mode !== 'Gemini') delete process.env.GEMINI_API_KEY;
 const temp = mkdtempSync(join(tmpdir(), 'twiggy-eval-'));
 process.env.DATABASE_PATH = join(temp, 'eval.sqlite');

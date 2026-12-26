@@ -14,7 +14,7 @@ npm start
 
 Open `http://127.0.0.1:3000`. The server imports `twiggy_genie_v1/restaurants.json` and `dishes.json` on first start. `npm run seed` imports them explicitly. During development, run `npm run dev:api` and `npm run dev:web` in separate terminals; the web app is then at `http://127.0.0.1:5173`.
 
-Copy `.env.example` to `.env` and set `GEMINI_API_KEY` to your Gemini API key. `npm start` and `npm run dev:api` load `.env` automatically. Keep the key on the server; do not put it in the React app or commit `.env`. Set `PUBLIC_HOST` to the public hostname when serving `/mcp` remotely. Keep `DATABASE_PATH` on a persistent volume.
+Copy `.env.example` to `.env` and set `GEMINI_API_KEY` to your Gemini API key. `npm start` and `npm run dev:api` load `.env` automatically, and the server passes this key directly to the Google AI SDK. Keep the key on the server; do not put it in the React app or commit `.env`. Set `PUBLIC_HOST` to the public hostname when serving `/mcp` remotely. Keep `DATABASE_PATH` on a persistent volume.
 
 ## Connect an MCP client
 
