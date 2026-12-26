@@ -104,6 +104,12 @@ test('model tool choices stay within cart and confirmation rules', async () => {
     const ambiguous = await chatTurn(discoveryUser.userId, discoveryUser.token, 'surprise me', undefined, ambiguousModel);
     assert.equal(ambiguous.asked_clarifying_question, true);
     assert.equal(ambiguousModel.doStreamCalls.length, 0);
+    const unavailableModel = new MockLanguageModelV3({ doStream: async () => ({ stream: new ReadableStream({ start(controller) {
+      controller.enqueue({ type: 'error', error: { statusCode: 404 } });
+      controller.close();
+    } }) }) });
+    await assert.rejects(() => chatTurn(discoveryUser.userId, discoveryUser.token, 'show me some options', undefined, unavailableModel),
+      (error: any) => error.code === 'MODEL_ERROR' && /unavailable for this API key/.test(error.message));
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
     db.close();
