@@ -81,7 +81,7 @@ function publicDish(item: DishRow, profile: SafetyProfile) {
     prep_minutes: item.prep_minutes, available: Boolean(item.available), eligible: safety.ok };
 }
 type FoodCategory = 'chaat' | 'dessert' | 'meal' | 'light';
-function matchesCategory(name: string, category: FoodCategory): boolean {
+export function matchesCategory(name: string, category: FoodCategory): boolean {
   const value = name.toLowerCase();
   if (category === 'chaat') return /chaat|pani puri|bhel puri|dahi puri|sev puri|samosa|dabeli|vada pav/.test(value);
   if (category === 'dessert') return /rasmalai|gulab jamun|brownie|custard|kheer|halwa|kulfi|ice cream|chikki|ladoo|jalebi|cake/.test(value);

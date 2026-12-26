@@ -5,12 +5,13 @@
   "type": "module",
   "engines": { "node": ">=25" },
   "scripts": {
-    "dev:api": "tsx watch server/index.ts",
+    "dev:api": "node --env-file-if-exists=.env --import tsx --watch server/index.ts",
     "dev:web": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "start": "node --import tsx server/index.ts",
+    "start": "node --env-file-if-exists=.env --import tsx server/index.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "eval": "node --import tsx evals/run.ts",
+    "eval:gemini": "node --env-file-if-exists=.env --import tsx evals/run.ts --mode=gemini",
     "seed": "node --import tsx scripts/seed.ts"
   },
   "dependencies": {

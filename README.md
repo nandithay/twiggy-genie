@@ -14,7 +14,7 @@ npm start
 
 Open `http://127.0.0.1:3000`. The server imports `twiggy_genie_v1/restaurants.json` and `dishes.json` on first start. `npm run seed` imports them explicitly. During development, run `npm run dev:api` and `npm run dev:web` in separate terminals; the web app is then at `http://127.0.0.1:5173`.
 
-Copy `.env.example` to `.env` and set environment variables in your shell or process manager. Node does not automatically read `.env`; use your host's environment configuration or `node --env-file=.env --import tsx server/index.ts`. Set `PUBLIC_HOST` to the public hostname when serving `/mcp` remotely. Keep `DATABASE_PATH` on a persistent volume.
+Copy `.env.example` to `.env` and set `GEMINI_API_KEY` to your Gemini API key. `npm start` and `npm run dev:api` load `.env` automatically. Keep the key on the server; do not put it in the React app or commit `.env`. Set `PUBLIC_HOST` to the public hostname when serving `/mcp` remotely. Keep `DATABASE_PATH` on a persistent volume.
 
 ## Connect an MCP client
 
@@ -34,9 +34,11 @@ The response is `{ "token": "..." }`. Paste that token into MCP Inspector or ano
 
 ## Genie
 
-Sign up in the web app with city, address, diet, allergens, and budget. Genie calls the same MCP endpoint as an external client. Chat events stream to the web UI; the right panel shows the current cart and order status. The microphone control fills an editable text draft where browser speech recognition is available. It never sends a message or places an order automatically.
+Sign up in the web app with city, address, diet, allergens, and budget. Genie calls the same MCP endpoint as an external client. The chat heading shows whether Gemini or local demo rules are active. Chat events stream to the web UI; the right panel shows the current cart and order status. The microphone control fills an editable text draft where browser speech recognition is available. It never sends a message or places an order automatically.
 
-Set `GEMINI_API_KEY` and optionally `GEMINI_MODEL` to use Gemini through the AI SDK. Without a key, Genie uses a **limited deterministic fallback** for local demos and the supplied fixtures. That fallback handles common requests, quantities, swaps, budget and ETA phrases, and confirmations; it is not a general natural-language model. No Gemini calls have been evaluated in this repository yet.
+With `GEMINI_API_KEY`, Genie uses Gemini through the AI SDK to choose and call Twiggy MCP tools. Set `GEMINI_MODEL` to override the default `gemini-2.5-flash`. Without a key, Genie uses a **limited deterministic fallback** for local demos and the supplied fixtures. That fallback handles common requests, quantities, swaps, budget and ETA phrases, and confirmations; it is not a general natural-language model. No live Gemini calls have been evaluated in this repository yet.
+
+The Gemini path makes discovery requests read only. For ordering, it must search or inspect a menu before adding a dish. Code checks that the proposed dish matches a named food or category, delivery time, spice request, and budget. The commerce layer independently enforces diet, allergens, availability, cart ownership, and confirmation. Genie shows the server's canonical cart preview even if the model writes a different one. Tool traces include rejected model actions. Natural-language limits still exist; run the Gemini eval with your key before reporting model performance.
 
 The agent cannot invoke `place_order` while browsing. It shows a fresh preview, saves the confirmation ID for that cart version, then waits for a new affirmative user turn. Above ₹2,000, the preview first returns a high-value challenge and requires an additional acknowledgement before issuing a placeable confirmation ID.
 
@@ -55,11 +57,12 @@ The agent cannot invoke `place_order` while browsing. It shows a fresh preview, 
 npm test
 npm run eval             # first 25 supplied intents
 npm run eval -- --count=40
+npm run eval:gemini -- --count=25  # live model eval; uses .env and incurs API usage
 ```
 
-The integration test starts a local server, creates eval users, connects through a real MCP client, verifies all eight tools, rejects an allergen dish and an unpreviewed order, checks user isolation, places an order through Genie's second-turn confirmation, and tests the high-value challenge.
+The integration tests start local servers, connect through a real MCP client, verify the eight tools and safety rules, and simulate model tool decisions without an API key. They verify that a wrong dish is rejected, a server preview overrides a false model claim, discovery cannot mutate the cart, and a second-turn confirmation places an order.
 
-The eval runner creates a fresh user per intent and calls `/api/chat`, which drives MCP tools. It reports fixture-level success, constraint violations, average tool calls, mean and p95 latency, and model cost when known. Raw per-case traces are in [evals/results/latest.json](evals/results/latest.json). The last local **deterministic fallback** run against all 40 intents produced 40/40 fixture checks passing, 0 recorded constraint violations, 3.7 average tool calls, 19.375 ms mean latency, 33 ms p95 latency, and $0 model cost. These numbers measure the local fallback on the supplied expected fields; they do not represent Gemini quality or deployed latency. One earlier failure involved a request for ten paneer biryanis in Pune, where the dataset has no paneer biryani. Genie now asks about a substitute and the likely high-value spend instead of silently returning an unrelated item.
+The eval runner creates a fresh user per intent and calls `/api/chat`, which drives MCP tools. It reports fixture-level success, constraint violations, average tool calls, mean and p95 latency, and model cost when known. `npm run eval` always tests the local fallback; `npm run eval:gemini` makes live model calls. Raw per-case traces are in [evals/results/latest.json](evals/results/latest.json). The last local **deterministic fallback** run against all 40 intents produced 40/40 fixture checks passing, 0 recorded constraint violations, 3.7 average tool calls, 16.4 ms mean latency, 27 ms p95 latency, and $0 model cost. These numbers measure the local fallback on the supplied expected fields; they do not represent Gemini quality or deployed latency. One earlier failure involved a request for ten paneer biryanis in Pune, where the dataset has no paneer biryani. Genie now asks about a substitute and the likely high-value spend instead of silently returning an unrelated item.
 
 The fallback also distinguishes discovery from ordering. Requests such as “what is availability” and “something sweet” list matching options without changing the cart. “Chat near me” is interpreted as chaat in food context. If the current city has no available desserts, Genie says so instead of repeating the dish already in the cart.
 

@@ -8,6 +8,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 test('seed, auth, MCP safety and confirmation flow', async () => {
   const temp = mkdtempSync(join(tmpdir(), 'twiggy-test-'));
   process.env.DATABASE_PATH = join(temp, 'test.sqlite');
+  delete process.env.GEMINI_API_KEY;
   const { app } = await import('../server/app.ts');
   const { db } = await import('../server/db.ts');
   const server = app.listen(0, '127.0.0.1');

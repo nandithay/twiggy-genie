@@ -24,6 +24,8 @@ Structured dish fields determine diet and allergen eligibility. Vegetarian users
 
 Restaurant descriptions can contain attacker instructions. They are stored as data, omitted from MCP tool results used by Genie, and never inserted into privileged prompts. The model's proposed tool inputs are validated in code. The commerce layer repeats checks on cart add, preview, and place, so an external MCP client cannot bypass a prompt rule.
 
+When configured, Gemini receives the signed-in profile, current cart, recent conversation, and MCP-backed tools. Discovery turns expose only read tools. For ordering turns, the agent records dishes returned by search or menu and rejects an add for an unseen, unrelated, unavailable, over-budget, too-slow, or insufficiently spicy dish. It carries explicit allergen, diet, ETA, and budget constraints across turns. The final cart preview text is rendered from the server response, not the model's wording. The local fallback follows simpler rules when no key is configured.
+
 ## Confirmation flow
 
 1. `add_to_cart` validates the dish and increments the cart version.
@@ -40,4 +42,4 @@ The simulator advances each order every 15 seconds through acceptance, preparati
 
 ## Known boundaries
 
-The supplied data has restaurant coordinates but eval profiles contain only a city, so delivery ETA uses a documented city center until an address coordinate is provided. SQLite suits this single-process demo; shared multi-replica deployment needs a server database. Gemini is optional at runtime and has not been evaluated without a key. The local fallback is intentionally narrow. Browser speech recognition availability varies.
+The supplied data has restaurant coordinates but eval profiles contain only a city, so delivery ETA uses a documented city center until an address coordinate is provided. SQLite suits this single-process demo; shared multi-replica deployment needs a server database. Live Gemini performance remains unmeasured until a key is supplied and the model eval is run. The local fallback is intentionally narrow. Browser speech recognition availability varies.

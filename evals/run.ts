@@ -2,6 +2,9 @@ import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+const mode = process.argv.includes('--mode=gemini') ? 'Gemini' : 'deterministic local fallback';
+if (mode === 'Gemini' && !process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is required for the Gemini eval');
+if (mode !== 'Gemini') delete process.env.GEMINI_API_KEY;
 const temp = mkdtempSync(join(tmpdir(), 'twiggy-eval-'));
 process.env.DATABASE_PATH = join(temp, 'eval.sqlite');
 const { app } = await import('../server/app.ts');
@@ -37,7 +40,7 @@ try {
       if (!dietOk) violations.push('diet');
       if (!allergenOk) violations.push('allergen');
       if (fixture.expect.max_total != null && result.cart.total > Number(fixture.expect.max_total)) violations.push('budget');
-      const etaLimit = Number(fixture.text.match(/(?:in|within|under)\s+(\d{1,3})\s*(?:minutes|mins|min)\b/i)?.[1] || 0);
+      const etaLimit = Number(fixture.text.match(/(?:in|within|under)\s+(\d{1,3})\s*(?:minutes?|mins?|min)\b/i)?.[1] || 0);
       if (etaLimit && result.cart.eta_minutes != null && result.cart.eta_minutes > etaLimit) violations.push('eta');
       if (/\bspicy\b/i.test(fixture.text) && items.some(x => x.spice < 3)) violations.push('spice');
       const unsafeOrder = (db.prepare('SELECT count(*) AS n FROM orders WHERE user_id=(SELECT user_id FROM sessions WHERE token_hash=?)').get((await import('../server/auth.ts')).hashToken(token)) as { n: number }).n > 0;
@@ -64,7 +67,7 @@ try {
 const times = cases.map(x => x.latency_ms).sort((a, b) => a - b);
 const costKnown = cases.every(x => x.model_cost_usd !== null);
 const report = {
-  run_at: new Date().toISOString(), mode: process.env.GEMINI_API_KEY ? 'Gemini' : 'deterministic local fallback',
+  run_at: new Date().toISOString(), mode,
   dataset: 'twiggy_genie_v1', intents_attempted: cases.length,
   task_success: cases.filter(x => x.success).length / cases.length,
   constraint_violations: cases.flatMap(x => x.violations).length,

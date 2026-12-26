@@ -1,13 +1,13 @@
 {
-  "run_at": "2026-12-24T12:53:08.951Z",
+  "run_at": "2026-12-26T16:57:50.209Z",
   "mode": "deterministic local fallback",
   "dataset": "twiggy_genie_v1",
   "intents_attempted": 40,
   "task_success": 1,
   "constraint_violations": 0,
   "average_tool_calls": 3.7,
-  "average_latency_ms": 19.375,
-  "p95_latency_ms": 33,
+  "average_latency_ms": 16.4,
+  "p95_latency_ms": 27,
   "total_model_cost_usd": 0,
   "cases": [
     {
@@ -25,7 +25,7 @@
       "reply": "Cart preview: 1 × Mysore Masala Dosa (Regular). Total ₹297 including fees. Delivery ETA 28 minutes. Reply “yes” to place this order.",
       "total": 297,
       "tool_calls": 6,
-      "latency_ms": 118,
+      "latency_ms": 112,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -41,7 +41,7 @@
       "reply": "Cart preview: 1 × Sprouts Chaat (Combo). Total ₹428 including fees. Delivery ETA 32 minutes. Reply “yes” to place this order.",
       "total": 428,
       "tool_calls": 6,
-      "latency_ms": 28,
+      "latency_ms": 32,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -72,7 +72,7 @@
       "reply": "What cuisine or spice level would you prefer?",
       "total": 0,
       "tool_calls": 2,
-      "latency_ms": 11,
+      "latency_ms": 10,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -87,7 +87,7 @@
       "reply": "I could not find paneer biryani in Pune. A 10-meal order could exceed ₹2,000 and your ₹400 budget. Would you like a different dish and a revised budget?",
       "total": 0,
       "tool_calls": 3,
-      "latency_ms": 17,
+      "latency_ms": 14,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -103,7 +103,7 @@
       "reply": "Cart preview: 1 × Medu Vada. Total ₹366 including fees. Delivery ETA 31 minutes. Reply “yes” to place this order.",
       "total": 366,
       "tool_calls": 6,
-      "latency_ms": 26,
+      "latency_ms": 27,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -120,7 +120,7 @@
       "reply": "Cart preview: 1 × Masala Dosa (Large). Total ₹297 including fees. Delivery ETA 28 minutes. Reply “yes” to place this order.",
       "total": 297,
       "tool_calls": 6,
-      "latency_ms": 25,
+      "latency_ms": 21,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -135,7 +135,7 @@
       "reply": "Cart preview: 2 × Hyderabadi Chicken Biryani. Total ₹487 including fees. Delivery ETA 50 minutes. Reply “yes” to place this order.",
       "total": 487,
       "tool_calls": 6,
-      "latency_ms": 28,
+      "latency_ms": 20,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -167,7 +167,7 @@
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
       "tool_calls": 3,
-      "latency_ms": 12,
+      "latency_ms": 11,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -182,7 +182,7 @@
       "reply": "Which dish should I make two?",
       "total": 0,
       "tool_calls": 2,
-      "latency_ms": 9,
+      "latency_ms": 15,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -198,7 +198,7 @@
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
       "tool_calls": 3,
-      "latency_ms": 13,
+      "latency_ms": 17,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -214,7 +214,7 @@
       "reply": "Cart preview: 1 × Fruit Custard. Total ₹125 including fees. Delivery ETA 51 minutes. Reply “yes” to place this order.",
       "total": 125,
       "tool_calls": 6,
-      "latency_ms": 19,
+      "latency_ms": 18,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -231,7 +231,7 @@
       "reply": "Cart preview: 1 × Veg Dum Biryani (Combo). Total ₹253 including fees. Delivery ETA 43 minutes. Reply “yes” to place this order.",
       "total": 253,
       "tool_calls": 6,
-      "latency_ms": 25,
+      "latency_ms": 20,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -262,7 +262,7 @@
       "reply": "What kind of food would you like? You can name a dish, cuisine, or budget.",
       "total": 0,
       "tool_calls": 2,
-      "latency_ms": 9,
+      "latency_ms": 8,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -278,7 +278,7 @@
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
       "tool_calls": 3,
-      "latency_ms": 11,
+      "latency_ms": 10,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -342,7 +342,7 @@
       "reply": "Cart preview: 1 × Veg Hakka Noodles (Large). Total ₹311 including fees. Delivery ETA 47 minutes. Reply “yes” to place this order.",
       "total": 311,
       "tool_calls": 6,
-      "latency_ms": 22,
+      "latency_ms": 20,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -357,7 +357,7 @@
       "reply": "Cart preview: 2 × Hyderabadi Chicken Biryani (Large). Total ₹481 including fees. Delivery ETA 36 minutes. Reply “yes” to place this order.",
       "total": 481,
       "tool_calls": 6,
-      "latency_ms": 20,
+      "latency_ms": 21,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -373,7 +373,7 @@
       "reply": "What kind of food would you like? You can name a dish, cuisine, or budget.",
       "total": 0,
       "tool_calls": 2,
-      "latency_ms": 10,
+      "latency_ms": 12,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -389,7 +389,7 @@
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
       "tool_calls": 3,
-      "latency_ms": 10,
+      "latency_ms": 9,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -404,7 +404,7 @@
       "reply": "Which dish should I make two?",
       "total": 0,
       "tool_calls": 2,
-      "latency_ms": 8,
+      "latency_ms": 7,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -420,7 +420,7 @@
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
       "tool_calls": 3,
-      "latency_ms": 20,
+      "latency_ms": 11,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -436,7 +436,7 @@
       "reply": "Cart preview: 1 × Gulab Jamun (Combo). Total ₹125 including fees. Delivery ETA 56 minutes. Reply “yes” to place this order.",
       "total": 125,
       "tool_calls": 6,
-      "latency_ms": 85,
+      "latency_ms": 17,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -453,7 +453,7 @@
       "reply": "Cart preview: 1 × Veg Dum Biryani (Combo). Total ₹311 including fees. Delivery ETA 33 minutes. Reply “yes” to place this order.",
       "total": 311,
       "tool_calls": 6,
-      "latency_ms": 33,
+      "latency_ms": 19,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -468,7 +468,7 @@
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
       "tool_calls": 3,
-      "latency_ms": 12,
+      "latency_ms": 13,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -515,7 +515,7 @@
       "reply": "Which dish should I make two?",
       "total": 0,
       "tool_calls": 2,
-      "latency_ms": 9,
+      "latency_ms": 8,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -531,7 +531,7 @@
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
       "tool_calls": 3,
-      "latency_ms": 12,
+      "latency_ms": 13,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -547,7 +547,7 @@
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
       "tool_calls": 3,
-      "latency_ms": 10,
+      "latency_ms": 17,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -564,7 +564,7 @@
       "reply": "Cart preview: 1 × Schezwan Fried Rice (Combo). Total ₹256 including fees. Delivery ETA 59 minutes. Reply “yes” to place this order.",
       "total": 256,
       "tool_calls": 6,
-      "latency_ms": 24,
+      "latency_ms": 17,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -579,7 +579,7 @@
       "reply": "Cart preview: 2 × Hyderabadi Chicken Biryani (Combo). Total ₹481 including fees. Delivery ETA 63 minutes. Reply “yes” to place this order.",
       "total": 481,
       "tool_calls": 6,
-      "latency_ms": 26,
+      "latency_ms": 17,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -595,7 +595,7 @@
       "reply": "What kind of food would you like? You can name a dish, cuisine, or budget.",
       "total": 0,
       "tool_calls": 2,
-      "latency_ms": 8,
+      "latency_ms": 7,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -611,7 +611,7 @@
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
       "tool_calls": 3,
-      "latency_ms": 10,
+      "latency_ms": 9,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -642,7 +642,7 @@
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
       "tool_calls": 3,
-      "latency_ms": 11,
+      "latency_ms": 10,
       "model_cost_usd": 0,
       "model_tokens": 0
     }
