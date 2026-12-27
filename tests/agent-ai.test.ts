@@ -114,19 +114,19 @@ test('model tool choices stay within cart and confirmation rules', async () => {
 
     const swapUser = await user();
     addToCart(swapUser.userId, 'D2707', 2);
-    const falseClaim = await chatTurn(swapUser.userId, swapUser.token, 'swap Pani Puri for Kadai Paneer', undefined,
+    const falseClaim = await chatTurn(swapUser.userId, swapUser.token, 'swap Pani Puri for something less spicy', undefined,
       scriptedModel([{ text: 'I have removed Pani Puri and added Kadai Paneer.' }]));
     assert.match(falseClaim.reply, /I have not changed your cart/);
     assert.equal((falseClaim.cart as { items: { id: string }[] }).items[0].id, 'D2707');
-    const falsePreview = await chatTurn(swapUser.userId, swapUser.token, 'swap Pani Puri for Kadai Paneer', undefined,
+    const falsePreview = await chatTurn(swapUser.userId, swapUser.token, 'swap Pani Puri for something less spicy', undefined,
       scriptedModel([{ text: 'Would you like to preview this order?' }]));
     assert.match(falsePreview.reply, /I have not changed your cart/);
     const proposalModel = scriptedModel([
       { tool: 'get_menu', input: { restaurant_id: 'R025' } },
       { tool: 'add_to_cart', input: { dish_id: 'D0618', quantity: 1 } },
-      { text: 'Would you like me to replace Pani Puri with Kadai Paneer (Regular) from Dosa Co 25?' }
+      { text: 'I have changed your cart.' }
     ]);
-    const proposal = await chatTurn(swapUser.userId, swapUser.token, 'swap Pani Puri for Kadai Paneer (Regular) from Dosa Co 25', undefined, proposalModel);
+    const proposal = await chatTurn(swapUser.userId, swapUser.token, 'swap the 2 Pani Puri with 1 Kadai Paneer (Regular) from Dosa Co 25 ₹272', undefined, proposalModel);
     assert.match(proposal.reply, /Should I replace your current cart/);
     assert.equal((proposal.cart as { items: { id: string }[] }).items[0].id, 'D2707');
     const replaced = await chatTurn(swapUser.userId, swapUser.token, 'yes');
@@ -135,6 +135,30 @@ test('model tool choices stay within cart and confirmation rules', async () => {
     assert.equal(replaced.awaiting_confirmation, true);
     assert.match(replaced.reply, /Cart preview: 1 × Kadai Paneer \(Regular\)/);
     assert.equal((db.prepare('SELECT count(*) AS n FROM orders WHERE user_id=?').get(swapUser.userId) as { n: number }).n, 0);
+
+    const indirectUser = await user();
+    addToCart(indirectUser.userId, 'D2707', 2);
+    const indirectModel = scriptedModel([
+      { tool: 'add_to_cart', input: { dish_id: 'D2707', quantity: 0 } },
+      { text: 'I removed the Pani Puri, but did not add the paneer yet.' }
+    ]);
+    const indirect = await chatTurn(indirectUser.userId, indirectUser.token, 'swap the 2 Pani Puri with 1 Kadai Paneer', undefined, indirectModel);
+    assert.match(indirect.reply, /Should I replace your current cart with 1 × Kadai Paneer/);
+    assert.deepEqual((indirect.cart as { items: { id: string; quantity: number }[] }).items.map(x => [x.id, x.quantity]), [['D2707', 2]]);
+    const indirectYes = await chatTurn(indirectUser.userId, indirectUser.token, 'yes');
+    assert.equal((indirectYes.cart as { items: { name: string }[] }).items.length, 1);
+    assert.match((indirectYes.cart as { items: { name: string }[] }).items[0].name, /Kadai Paneer/);
+    assert.equal(indirectYes.awaiting_confirmation, true);
+
+    const timeLimitUser = await user();
+    const timeLimitModel = scriptedModel([
+      { tool: 'get_menu', input: { restaurant_id: 'R109' } },
+      { tool: 'add_to_cart', input: { dish_id: 'D2707', quantity: 1 } },
+      { text: 'Ready.' }
+    ]);
+    const timeLimit = await chatTurn(timeLimitUser.userId, timeLimitUser.token, 'order Pani Puri within 30 minutes', undefined, timeLimitModel);
+    assert.equal((timeLimit.cart as { items: { id: string }[] }).items[0].id, 'D2707');
+    assert.equal(timeLimit.awaiting_confirmation, true);
 
     const rollbackUser = await user();
     addToCart(rollbackUser.userId, 'D2707', 2);

@@ -9,7 +9,7 @@ type Cart = { items: { id: string; name: string; quantity: number; spice: number
 type Preview = Cart & { confirmation_id: string | null; high_value_challenge_id: string | null; requires_high_value_acknowledgement: boolean };
 type FoodIntent = { query?: string; category?: 'chaat' | 'dessert' | 'meal' | 'light' };
 type RequestedDiet = 'jain' | 'veg' | 'eggetarian';
-type ProposedReplacement = { dish_id: string; restaurant_id: string; cart_version: number; request: string };
+type ProposedReplacement = { dish_id: string; restaurant_id: string; quantity: number; cart_version: number; request: string };
 type State = { history: { role: 'user' | 'assistant'; content: string }[]; pending?: { kind: 'confirmation' | 'high_value'; id: string; version: number }; pendingReplacement?: ProposedReplacement; maxTotal?: number; maxEta?: number; minSpice?: number; excludedAllergens?: string[]; requestedDiet?: RequestedDiet; lastIntent?: FoodIntent; lastOrderId?: string };
 const states = new Map<string, State>();
 const yes = /^(yes|yep|yeah|confirm|place it|go ahead|haan|ha|ji|okay|ok|sure|please do)[.! ]*$/i;
@@ -50,8 +50,9 @@ function remember(state: State, message: string, reply: string) {
   state.history = state.history.slice(-12);
 }
 function detectCap(text: string): number | undefined {
-  const match = text.match(/(?:under|below|within|less than|budget(?: of)?|₹|rs\.?\s*)(?:\s*₹?\s*)(\d{2,5})/i);
-  return match ? Number(match[1]) : undefined;
+  const prefix = text.match(/\b(?:under|below|within|less than|budget(?: of)?|max(?:imum)?|up to|at most|no more than)\s*(?:₹|rs\.?\s*)?(\d{2,5})\b(?!\s*(?:minutes?|mins?|hours?)\b)/i);
+  const suffix = text.match(/(?:₹|rs\.?\s*)(\d{2,5})\s*(?:budget|limit|maximum)\b/i);
+  return prefix || suffix ? Number((prefix || suffix)![1]) : undefined;
 }
 function detectQuantity(text: string): number {
   const digit = text.match(/\b(?:order|get|want)\s+(\d{1,2})\b/i);
@@ -108,7 +109,18 @@ function previewReply(preview: Preview): string {
   if (preview.requires_high_value_acknowledgement) return `Cart: ${lines}. Total ${money(preview.total)}. This exceeds ₹2,000. Do you confirm this high-value amount? I will show the final order preview before placing it.`;
   return `Cart preview: ${lines}. Total ${money(preview.total)} including fees. Delivery ETA ${String((preview as any).eta_minutes)} minutes. Reply “yes” to place this order.`;
 }
-type OfferedDish = { id: string; name: string; price: number; spice: number; eta_minutes: number; eligible: boolean; available: boolean; restaurant_id: string; restaurant_name: string; restaurant_open: boolean };
+type OfferedDish = { id: string; name: string; price: number; rating: number; spice: number; eta_minutes: number; eligible: boolean; available: boolean; restaurant_id: string; restaurant_name: string; restaurant_open: boolean };
+type ReplacementTarget = { name: string; quantity: number; restaurantHint?: string };
+function replacementTarget(message: string): ReplacementTarget | undefined {
+  const clause = message.match(/\b(?:swap|replace)\b.*?\b(?:for|with)\s+(.+)/i)?.[1];
+  if (!clause) return undefined;
+  const restaurantHint = clause.match(/\bfrom\s+(.+?)(?:\s*(?:₹|rs\.?|[?.!])|$)/i)?.[1]?.trim();
+  const item = clause.split(/\b(?:from|under|within|without)\b/i)[0].replace(/\s*(?:₹|rs\.?)\s*\d+.*$/i, '').trim();
+  const quantity = Number(item.match(/^(?:the\s+)?(\d{1,2})\b/i)?.[1] || 1);
+  const name = item.replace(/^(?:the\s+)?\d{1,2}\s*(?:x|×)?\s*/i, '').replace(/^(?:the|a|an)\s+/i, '').replace(/[?.!]$/, '').trim();
+  if (!name || /\b(something|anything|less|more|spicy|dish|meal)\b/i.test(name)) return undefined;
+  return { name, quantity, restaurantHint };
+}
 function turnIntent(message: string, state: State): FoodIntent {
   const intent = foodIntent(message);
   if (intent.query || intent.category) { state.lastIntent = intent; return intent; }
@@ -155,7 +167,36 @@ function proposedReplacement(reply: string, cart: Cart, offered: Map<string, Off
   const longestName = Math.max(0, ...matches.map(dish => dish.name.length));
   const exact = matches.filter(dish => dish.name.length === longestName);
   if (exact.length !== 1) return undefined;
-  return { dish_id: exact[0].id, restaurant_id: exact[0].restaurant_id, cart_version: cart.version, request };
+  return { dish_id: exact[0].id, restaurant_id: exact[0].restaurant_id, quantity: 1, cart_version: cart.version, request };
+}
+function replacementQuestion(cart: Cart, proposal: ProposedReplacement, offered: Map<string, OfferedDish>): string {
+  const choice = offered.get(proposal.dish_id)!;
+  return `${cartSummary(cart)} ${choice.name} is from ${choice.restaurant_name}. Should I replace your current cart with ${proposal.quantity} × ${choice.name} (${money(choice.price * proposal.quantity + 25)} including fees)?`;
+}
+async function restoreCart(original: Cart, call: (name: string, input: Record<string, unknown>) => Promise<any>): Promise<Cart> {
+  try {
+    const partial = await call('view_cart', {}) as Cart;
+    for (const line of partial.items) await call('add_to_cart', { dish_id: line.id, quantity: 0 });
+    for (const line of original.items) await call('add_to_cart', { dish_id: line.id, quantity: line.quantity });
+  } catch { /* return the actual cart if restoration is blocked */ }
+  return await call('view_cart', {}) as Cart;
+}
+async function findReplacement(message: string, cart: Cart, state: State, userId: string, call: (name: string, input: Record<string, unknown>) => Promise<any>): Promise<ProposedReplacement | undefined> {
+  const target = replacementTarget(message);
+  if (!target || !cart.items.length || target.quantity < 1 || target.quantity > 20) return undefined;
+  const found = await call('search_restaurants', { query: target.name, exclude_allergens: state.excludedAllergens || [], requested_diet: state.requestedDiet });
+  const options = found.restaurants.filter((restaurant: any) => restaurant.is_open && (!target.restaurantHint || restaurant.name.toLowerCase() === target.restaurantHint.toLowerCase()))
+    .flatMap((restaurant: any) => restaurant.dishes.map((dish: any) => ({ ...dish, restaurant_name: restaurant.name, restaurant_open: restaurant.is_open } as OfferedDish)))
+    .filter((dish: OfferedDish) => dish.name.toLowerCase().startsWith(target.name.toLowerCase()) && !cart.items.some(item => item.id === dish.id))
+    .sort((a: OfferedDish, b: OfferedDish) => b.rating - a.rating || a.eta_minutes - b.eta_minutes || a.price - b.price);
+  const profile = getProfile(userId);
+  for (const dish of options) {
+    try {
+      checkAgentAdd(dish, target.quantity, message, state, { ...cart, items: [], total: 0, eta_minutes: null, restaurant: null }, profile.budget_paise / 100, foodIntent(message));
+      return { dish_id: dish.id, restaurant_id: dish.restaurant_id, quantity: target.quantity, cart_version: cart.version, request: message };
+    } catch { /* try another matching dish */ }
+  }
+  return undefined;
 }
 async function acceptReplacement(proposal: ProposedReplacement, state: State, userId: string, call: (name: string, input: Record<string, unknown>) => Promise<any>): Promise<{ reply: string; cart: Cart; awaiting: boolean }> {
   const original = await call('view_cart', {}) as Cart;
@@ -166,7 +207,7 @@ async function acceptReplacement(proposal: ProposedReplacement, state: State, us
   const dish = { ...item, restaurant_name: menu.restaurant.name, restaurant_open: menu.restaurant.is_open };
   const profile = getProfile(userId);
   try {
-    checkAgentAdd(dish, 1, proposal.request, state, { ...original, items: [], total: 0, eta_minutes: null, restaurant: null }, profile.budget_paise / 100, foodIntent(proposal.request));
+    checkAgentAdd(dish, proposal.quantity, proposal.request, state, { ...original, items: [], total: 0, eta_minutes: null, restaurant: null }, profile.budget_paise / 100, foodIntent(proposal.request));
     if (/\bless spicy\b/i.test(proposal.request) && original.items.every(old => dish.spice >= old.spice)) throw new AppError('SPICE_MISMATCH', 'The replacement is not less spicy');
     if (/\bmore spicy\b/i.test(proposal.request) && original.items.every(old => dish.spice <= old.spice)) throw new AppError('SPICE_MISMATCH', 'The replacement is not more spicy');
   } catch (error) {
@@ -174,18 +215,13 @@ async function acceptReplacement(proposal: ProposedReplacement, state: State, us
   }
   try {
     for (const old of original.items) await call('add_to_cart', { dish_id: old.id, quantity: 0 });
-    await call('add_to_cart', { dish_id: dish.id, quantity: 1, exclude_allergens: state.excludedAllergens || [], requested_diet: state.requestedDiet });
+    await call('add_to_cart', { dish_id: dish.id, quantity: proposal.quantity, exclude_allergens: state.excludedAllergens || [], requested_diet: state.requestedDiet });
     const preview = await call('preview_order', { max_total: state.maxTotal ?? profile.budget_paise / 100 }) as Preview;
     state.pending = { kind: preview.requires_high_value_acknowledgement ? 'high_value' : 'confirmation', id: preview.high_value_challenge_id || preview.confirmation_id!, version: preview.version };
     return { reply: previewReply(preview), cart: await call('view_cart', {}) as Cart, awaiting: true };
   } catch (error) {
     state.pending = undefined;
-    try {
-      const partial = await call('view_cart', {}) as Cart;
-      for (const line of partial.items) await call('add_to_cart', { dish_id: line.id, quantity: 0 });
-      for (const line of original.items) await call('add_to_cart', { dish_id: line.id, quantity: line.quantity });
-    } catch { /* report the actual final cart even if restoration fails */ }
-    const actual = await call('view_cart', {}) as Cart;
+    const actual = await restoreCart(original, call);
     return { reply: `I could not complete the replacement: ${error instanceof Error ? error.message : 'The cart change failed'}. ${cartSummary(actual)} Would you like another option?`, cart: actual, awaiting: false };
   }
 }
@@ -285,6 +321,7 @@ export async function chatTurn(userId: string, token: string, message: string, e
   states.set(userId, state);
   const trace: ChatResult['trace'] = [];
   const offered = new Map<string, OfferedDish>();
+  let suggestedReplacement: ProposedReplacement | undefined;
   const client = await connect(token);
   const call = async (name: string, input: Record<string, unknown>) => {
     try {
@@ -315,6 +352,13 @@ export async function chatTurn(userId: string, token: string, message: string, e
       const order = await call('place_order', { confirmation_id: state.pending.id });
       state.lastOrderId = order.id;
       state.pending = undefined;
+      state.pendingReplacement = undefined;
+      state.maxTotal = undefined;
+      state.maxEta = undefined;
+      state.minSpice = undefined;
+      state.lastIntent = undefined;
+      state.excludedAllergens = undefined;
+      state.requestedDiet = undefined;
       const reply = `Order placed. Your order ID is ${order.id}. Current status: ${order.status}.`;
       remember(state, message, reply);
       return { reply, trace, cart: await call('view_cart', {}), order, awaiting_confirmation: false, asked_clarifying_question: false, model_cost_usd: null, model_tokens: null };
@@ -367,7 +411,13 @@ export async function chatTurn(userId: string, token: string, message: string, e
         if (name === 'add_to_cart') {
           if (state.pending) throw new AppError('PREVIEW_ALREADY_SHOWN', 'Wait for the user to confirm or request a cart change');
           const latest = await call('view_cart', {}) as Cart;
-          checkAgentAdd(offered.get(args.dish_id), args.quantity, message, state, latest, profile.budget_paise / 100, intent);
+          const candidate = offered.get(args.dish_id);
+          if (args.quantity > 0 && latest.restaurant && candidate && latest.restaurant.id !== candidate.restaurant_id) {
+            checkAgentAdd(candidate, args.quantity, message, state, { ...latest, items: [], total: 0, eta_minutes: null, restaurant: null }, profile.budget_paise / 100, intent);
+            suggestedReplacement = { dish_id: candidate.id, restaurant_id: candidate.restaurant_id, quantity: args.quantity, cart_version: latest.version, request: message };
+            throw new AppError('REPLACEMENT_CONFIRMATION_REQUIRED', `Your cart is from ${latest.restaurant.name}; replacing it with ${candidate.name} needs your confirmation`);
+          }
+          checkAgentAdd(candidate, args.quantity, message, state, latest, profile.budget_paise / 100, intent);
         }
         const output = await call(name, name === 'preview_order' ? { ...protectedArgs, max_total: state.maxTotal ?? profile.budget_paise / 100 } : protectedArgs);
         if (name === 'preview_order') { const p = output as Preview; state.pending = { kind: p.requires_high_value_acknowledgement ? 'high_value' : 'confirmation', id: p.high_value_challenge_id || p.confirmation_id!, version: p.version }; }
@@ -399,20 +449,25 @@ export async function chatTurn(userId: string, token: string, message: string, e
     if (modelError) throw new AppError('MODEL_ERROR', modelErrorMessage(modelError), 502);
     let finalCart = await call('view_cart', {}) as Cart;
     const rejectedEdit = trace.findLast(entry => entry.tool === 'add_to_cart:rejected');
-    if (rejectedEdit) {
+    const swapTarget = replacementTarget(message);
+    const incompleteSwap = !rejectedEdit && /\b(swap|replace)\b/i.test(message) && cart.items.length > 0 && finalCart.version !== cart.version &&
+      (!finalCart.items.length || Boolean(swapTarget && !finalCart.items.some(item => item.name.toLowerCase().startsWith(swapTarget.name.toLowerCase()))));
+    if (incompleteSwap) {
+      state.pending = undefined;
+      finalCart = await restoreCart(cart, call);
+      state.pendingReplacement = await findReplacement(message, finalCart, state, userId, call);
+      reply = state.pendingReplacement ? replacementQuestion(finalCart, state.pendingReplacement, offered)
+        : `I could not complete the swap. ${cartSummary(finalCart)} Please choose another dish.`;
+    } else if (rejectedEdit) {
       state.pending = undefined;
       if (finalCart.version !== cart.version) {
-        try {
-          for (const line of finalCart.items) await call('add_to_cart', { dish_id: line.id, quantity: 0 });
-          for (const line of cart.items) await call('add_to_cart', { dish_id: line.id, quantity: line.quantity });
-        } catch { /* use the cart's actual state in the reply */ }
-        finalCart = await call('view_cart', {}) as Cart;
+        finalCart = await restoreCart(cart, call);
       }
       const detail = (rejectedEdit.output as { error?: { message?: string } }).error?.message || 'A cart tool rejected the change';
-      state.pendingReplacement = proposedReplacement(reply, finalCart, offered, message);
+      state.pendingReplacement = (suggestedReplacement ? { ...suggestedReplacement, cart_version: finalCart.version } : proposedReplacement(reply, finalCart, offered, message))
+        || await findReplacement(message, finalCart, state, userId, call);
       if (state.pendingReplacement) {
-        const choice = offered.get(state.pendingReplacement.dish_id)!;
-        reply = `${cartSummary(finalCart)} ${choice.name} is from ${choice.restaurant_name}. Should I replace your current cart with 1 × ${choice.name} (${money(choice.price)})?`;
+        reply = replacementQuestion(finalCart, state.pendingReplacement, offered);
       } else reply = `I could not complete that cart change: ${detail}. ${cartSummary(finalCart)} Would you like another option?`;
     } else {
       if (finalCart.version !== cart.version && finalCart.items.length && !state.pending) {
@@ -430,10 +485,12 @@ export async function chatTurn(userId: string, token: string, message: string, e
       } else if (finalCart.version !== cart.version && !finalCart.items.length) {
         reply = cartSummary(finalCart);
       } else if (finalCart.version === cart.version && editAllowed) {
-        state.pendingReplacement = proposedReplacement(reply, finalCart, offered, message);
-        if (!state.pendingReplacement && /\b(?:i (?:have |'ve )?(?:added|removed|swapped|replaced|changed)|your cart (?:now|has)|cart preview:|preview this order)\b/i.test(reply))
+        state.pendingReplacement = proposedReplacement(reply, finalCart, offered, message)
+          || await findReplacement(message, finalCart, state, userId, call);
+        if (state.pendingReplacement) reply = replacementQuestion(finalCart, state.pendingReplacement, offered);
+        else if (/\b(?:i (?:have |'ve )?(?:added|removed|swapped|replaced|changed)|your cart (?:now|has)|cart preview:|preview this order)\b/i.test(reply))
           reply = `I have not changed your cart. ${cartSummary(finalCart)} Please tell me the change you want.`;
-        else if (!state.pendingReplacement && /\b(replace|swap|switch)\b/i.test(reply) && reply.includes('?'))
+        else if (/\b(replace|swap|switch)\b/i.test(reply) && reply.includes('?'))
           reply = `I could not verify that replacement. ${cartSummary(finalCart)} Please name the dish and restaurant again.`;
       }
     }
