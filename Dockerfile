@@ -4,7 +4,6 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
-ENV PORT=3000 DATABASE_PATH=/app/data/twiggy.sqlite PUBLIC_HOST=localhost
+ENV PORT=3000 DATABASE_PATH=/app/data/twiggy.sqlite
 EXPOSE 3000
-VOLUME /app/data
 CMD ["npm", "start"]

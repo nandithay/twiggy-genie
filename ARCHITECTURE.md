@@ -42,4 +42,4 @@ The simulator advances each order every 15 seconds through acceptance, preparati
 
 ## Known boundaries
 
-The supplied data has restaurant coordinates but eval profiles contain only a city, so delivery ETA uses a documented city center until an address coordinate is provided. SQLite suits this single-process demo; shared multi-replica deployment needs a server database. Live Gemini performance remains unmeasured until a key is supplied and the model eval is run. The local fallback is intentionally narrow. Browser speech recognition availability varies.
+The supplied data has restaurant coordinates but eval profiles contain only a city, so delivery ETA uses a documented city center until an address coordinate is provided. SQLite suits this single-process demo; shared multi-replica deployment needs a server database. A 25-intent live Gemini eval is documented in `REQUIREMENTS_AUDIT.md`. Intermittent model stream failures are recovered through a narrower MCP-backed rules path, but their upstream cause is not yet diagnosed. Browser speech recognition availability varies when a Gemini key is not configured.

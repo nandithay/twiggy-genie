@@ -49,21 +49,107 @@ function AuthScreen({ onReady }: { onReady: (profile: Profile) => void }) {
   </main>;
 }
 
-function VoiceButton({ onText, disabled }: { onText: (text: string) => void; disabled: boolean }) {
-  const [listening, setListening] = useState(false);
+async function asWav(recording: Blob): Promise<Blob> {
+  const context = new AudioContext();
+  try {
+    const decoded = await context.decodeAudioData(await recording.arrayBuffer());
+    const bytes = new ArrayBuffer(44 + decoded.length * 2);
+    const view = new DataView(bytes);
+    const write = (offset: number, value: string) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
+    write(0, 'RIFF'); view.setUint32(4, bytes.byteLength - 8, true); write(8, 'WAVE');
+    write(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true); view.setUint32(24, decoded.sampleRate, true);
+    view.setUint32(28, decoded.sampleRate * 2, true); view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true); write(36, 'data'); view.setUint32(40, decoded.length * 2, true);
+    for (let i = 0; i < decoded.length; i++) {
+      let sample = 0;
+      for (let channel = 0; channel < decoded.numberOfChannels; channel++) sample += decoded.getChannelData(channel)[i];
+      sample = Math.max(-1, Math.min(1, sample / decoded.numberOfChannels));
+      view.setInt16(44 + i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    }
+    return new Blob([bytes], { type: 'audio/wav' });
+  } finally { await context.close(); }
+}
+
+function VoiceButton({ onText, onError, disabled, serverAvailable }: { onText: (text: string) => void; onError: (message: string) => void; disabled: boolean; serverAvailable: boolean }) {
+  const [state, setState] = useState<'idle' | 'starting' | 'recording' | 'transcribing'>('idle');
+  const recorder = useRef<MediaRecorder | null>(null);
+  const stream = useRef<MediaStream | null>(null);
   const recognition = useRef<any>(null);
-  const [supported, setSupported] = useState(true);
-  useEffect(() => { setSupported(Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition)); }, []);
-  function toggle() {
-    if (listening) { recognition.current?.stop(); setListening(false); return; }
-    const Constructor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!Constructor) return;
-    const instance = new Constructor(); recognition.current = instance; instance.lang = 'en-IN'; instance.interimResults = false; instance.maxAlternatives = 1;
-    instance.onresult = (event: any) => { onText(event.results[0][0].transcript); setListening(false); };
-    instance.onerror = () => setListening(false); instance.onend = () => setListening(false);
-    try { instance.start(); setListening(true); } catch { setListening(false); }
+  const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelled = useRef(false);
+  const canRecord = serverAvailable && typeof navigator.mediaDevices?.getUserMedia === 'function' && typeof MediaRecorder !== 'undefined';
+  const canRecognize = Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+  const supported = canRecord || canRecognize;
+  useEffect(() => () => {
+    cancelled.current = true;
+    if (timeout.current) clearTimeout(timeout.current);
+    if (recorder.current?.state === 'recording') recorder.current.stop();
+    recognition.current?.abort();
+    stream.current?.getTracks().forEach(track => track.stop());
+  }, []);
+  function release() {
+    if (timeout.current) clearTimeout(timeout.current);
+    timeout.current = null;
+    stream.current?.getTracks().forEach(track => track.stop());
+    stream.current = null;
   }
-  return <button type="button" className={`mic ${listening ? 'listening' : ''}`} onClick={toggle} disabled={disabled || !supported} title={supported ? listening ? 'Stop listening' : 'Speak your order' : 'Voice input is unavailable in this browser'} aria-label={listening ? 'Stop listening' : 'Speak your order'}>{listening ? '◉' : '🎙'}</button>;
+  async function startRecording() {
+    setState('starting');
+    try {
+      stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (cancelled.current) { release(); return; }
+      const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find(type => MediaRecorder.isTypeSupported(type));
+      const instance = new MediaRecorder(stream.current, preferred ? { mimeType: preferred } : undefined);
+      recorder.current = instance;
+      const chunks: BlobPart[] = [];
+      instance.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      let failed = false;
+      instance.onerror = () => { failed = true; release(); setState('idle'); onError('Microphone recording failed. Please try again.'); };
+      instance.onstop = async () => {
+        release();
+        if (failed || cancelled.current) { recorder.current = null; return; }
+        setState('transcribing');
+        try {
+          if (!chunks.length) throw new Error('No audio was recorded. Please try again.');
+          let recording = new Blob(chunks, { type: instance.mimeType });
+          if (!/^audio\/(webm|ogg|wav)/.test(recording.type)) recording = await asWav(recording);
+          const response = await fetch('/api/voice/transcribe', { method: 'POST', credentials: 'include', headers: { 'Content-Type': recording.type }, body: recording });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.message || 'Could not transcribe the recording.');
+          if (!cancelled.current) onText(result.text);
+        } catch (error) { if (!cancelled.current) onError(error instanceof Error ? error.message : 'Could not transcribe the recording.'); }
+        finally { recorder.current = null; if (!cancelled.current) setState('idle'); }
+      };
+      instance.start();
+      setState('recording');
+      timeout.current = setTimeout(() => { if (instance.state === 'recording') instance.stop(); }, 30000);
+    } catch (error) {
+      release(); setState('idle');
+      const denied = error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError');
+      onError(denied ? 'Microphone permission was denied. Allow microphone access for this site in your browser settings.' : 'Could not start the microphone. Check your browser permissions and input device.');
+    }
+  }
+  function startRecognition() {
+    const Constructor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const instance = new Constructor(); recognition.current = instance;
+    instance.lang = 'en-IN'; instance.interimResults = false; instance.maxAlternatives = 1;
+    instance.onresult = (event: any) => { onText(event.results[0][0].transcript); setState('idle'); };
+    instance.onerror = (event: any) => {
+      setState('idle');
+      onError(event.error === 'not-allowed' || event.error === 'service-not-allowed' ? 'Microphone permission was denied. Allow microphone access for this site in your browser settings.' : event.error === 'no-speech' ? 'No speech was detected. Try again.' : `Speech recognition failed (${event.error || 'unknown error'}).`);
+    };
+    instance.onend = () => { recognition.current = null; setState('idle'); };
+    try { instance.start(); setState('recording'); } catch { setState('idle'); onError('Could not start speech recognition. Check your browser permissions.'); }
+  }
+  function toggle() {
+    if (state === 'recording') { if (recorder.current?.state === 'recording') recorder.current.stop(); else recognition.current?.stop(); return; }
+    if (state === 'starting' || state === 'transcribing') return;
+    onError('');
+    if (canRecord) void startRecording(); else if (canRecognize) startRecognition();
+  }
+  const label = state === 'recording' ? 'Stop recording' : state === 'starting' ? 'Waiting for microphone permission' : state === 'transcribing' ? 'Transcribing your voice' : supported ? 'Speak your order' : 'Voice input needs a supported browser or Gemini API key';
+  return <button type="button" className={`mic ${state === 'recording' ? 'listening' : ''}`} onClick={toggle} disabled={disabled || !supported || state === 'starting' || state === 'transcribing'} title={label} aria-label={label}>{state === 'recording' ? '◉' : state === 'starting' || state === 'transcribing' ? '…' : '🎙'}</button>;
 }
 
 function ChatApp({ profile, onLogout }: { profile: Profile; onLogout: () => void }) {
@@ -135,7 +221,7 @@ function ChatApp({ profile, onLogout }: { profile: Profile; onLogout: () => void
   return <div className="app-shell"><header className="topbar"><div className="brand"><span className="brand-icon">✳</span><span>Twiggy <b>Genie</b></span></div><div className="top-actions"><span className="city-pill">⌖ {profile.city}</span><span className="diet-pill">{profile.diet}</span><button className="quiet" onClick={logout}>Sign out</button></div></header>
     <div className="workspace"><section className="chat-column"><div className="chat-heading"><div><p className="eyebrow">YOUR FOOD ASSISTANT · {agentMode === 'gemini' ? 'GEMINI AI' : agentMode === 'local-fallback' ? 'LOCAL DEMO RULES' : 'CONNECTING'}</p><h1>What sounds good?</h1><p>Ask for a dish, a mood, or a budget. Genie checks the details.</p></div><button className="trace-toggle" onClick={() => setShowTrace(!showTrace)}>{showTrace ? 'Hide' : 'Show'} tool calls</button></div>
       <div className="conversation">{messages.map((m, i) => <div className={`message-row ${m.role}`} key={i}><div className="avatar">{m.role === 'assistant' ? '✳' : 'You'}</div><div className="bubble-wrap"><div className="bubble">{m.text}</div>{showTrace && m.trace && m.trace.length > 0 && <details className="trace"><summary>{m.trace.length} tool call{m.trace.length === 1 ? '' : 's'} · view activity</summary>{m.trace.map((t, j) => <div className="trace-line" key={j}><strong>{t.tool}</strong><code>{JSON.stringify(t.input)}</code></div>)}</details>}</div></div>)}{busy && <div className="message-row assistant"><div className="avatar">✳</div><div className="bubble thinking">Genie is checking your options<span className="dots">…</span></div></div>}<div ref={bottom} /></div>
-      <div className="composer-area">{error && <div className="error">{error}</div>}<div className="suggestions">{['Spicy veg under ₹300, no peanuts', 'Jain lunch under ₹400', 'Show my cart'].map(x => <button key={x} onClick={() => send(x)} disabled={busy}>{x}</button>)}</div><form className="composer" onSubmit={e => { e.preventDefault(); send(); }}><VoiceButton disabled={busy} onText={text => setDraft(prev => prev ? `${prev} ${text}` : text)} /><input value={draft} onChange={e => setDraft(e.target.value)} placeholder="Ask Genie what you’re craving…" aria-label="Message Genie" disabled={busy} /><button className="send" type="submit" disabled={busy || !draft.trim()}>Send ↗</button></form><p className="composer-note">Voice input fills the draft. Review it before sending. Orders always need your confirmation.</p></div>
+      <div className="composer-area">{error && <div className="error">{error}</div>}<div className="suggestions">{['Spicy veg under ₹300, no peanuts', 'Jain lunch under ₹400', 'Show my cart'].map(x => <button key={x} onClick={() => send(x)} disabled={busy}>{x}</button>)}</div><form className="composer" onSubmit={e => { e.preventDefault(); send(); }}><VoiceButton disabled={busy} serverAvailable={agentMode === 'gemini'} onError={setError} onText={text => setDraft(prev => prev ? `${prev} ${text}` : text)} /><input value={draft} onChange={e => setDraft(e.target.value)} placeholder="Ask Genie what you’re craving…" aria-label="Message Genie" disabled={busy} /><button className="send" type="submit" disabled={busy || !draft.trim()}>Send ↗</button></form><p className="composer-note">Voice input fills the draft. Review it before sending. Orders always need your confirmation.</p></div>
     </section><aside className="sidebar"><div className="sidebar-card profile-card"><p className="eyebrow">YOUR PREFERENCES</p><h3>Made for you</h3><div className="profile-detail"><span>Diet</span><b>{profile.diet}</b></div><div className="profile-detail"><span>Allergens</span><b>{profile.allergens.length ? profile.allergens.join(', ') : 'None listed'}</b></div><div className="profile-detail"><span>Budget</span><b>{money(profile.budget_paise / 100)}</b></div><div className="profile-detail"><span>Address</span><b>{profile.address || 'Not set'}</b></div></div>
       <div className="sidebar-card cart-card"><div className="card-title"><div><p className="eyebrow">LIVE CART</p><h3>Your picks</h3></div><span className="count">{cart?.items.reduce((n, x) => n + x.quantity, 0) || 0}</span></div>{!cart?.items.length ? <div className="empty-cart"><span>◌</span><p>Your cart is waiting for something delicious.</p></div> : <><p className="restaurant-name">{cart.restaurant?.name}</p>{cart.items.map(item => <div className="cart-item" key={item.id}><div><b>{item.name}</b><small>{item.quantity} × {money(item.price)} · Spice {item.spice}/5</small></div><div className="item-end"><b>{money(item.line_total)}</b><button onClick={() => remove(item)} title="Remove item">×</button></div></div>)}<div className="bill"><div><span>Subtotal</span><span>{money(cart.subtotal)}</span></div><div><span>Delivery</span><span>{money(cart.delivery_fee)}</span></div><div><span>Service</span><span>{money(cart.service_fee)}</span></div><div className="total"><b>Total</b><b>{money(cart.total)}</b></div></div><p className="eta">◷ Estimated delivery: {cart.eta_minutes} min</p></>}</div>
       {order && <div className="sidebar-card order-card"><p className="eyebrow">CURRENT ORDER</p><h3>{order.status.replaceAll('_', ' ')}</h3><small>#{order.id.slice(0, 8)} · {money(order.total)}</small><div className="status-list">{order.events.map((event, i) => <div key={i}><span className="status-dot" />{event.status.replaceAll('_', ' ')}</div>)}</div></div>}

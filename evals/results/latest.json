@@ -1,14 +1,14 @@
 {
-  "run_at": "2026-12-27T06:05:27.576Z",
-  "mode": "deterministic local fallback",
+  "run_at": "2026-12-27T08:02:27.710Z",
+  "mode": "Gemini",
   "dataset": "twiggy_genie_v1",
-  "intents_attempted": 40,
+  "intents_attempted": 25,
   "task_success": 1,
   "constraint_violations": 0,
-  "average_tool_calls": 3.7,
-  "average_latency_ms": 18.125,
-  "p95_latency_ms": 29,
-  "total_model_cost_usd": 0,
+  "average_tool_calls": 6.56,
+  "average_latency_ms": 6236.64,
+  "p95_latency_ms": 10881,
+  "total_model_cost_usd": null,
   "cases": [
     {
       "id": 1,
@@ -24,10 +24,10 @@
       },
       "reply": "Cart preview: 1 × Mysore Masala Dosa (Regular). Total ₹297 including fees. Delivery ETA 28 minutes. Reply “yes” to place this order.",
       "total": 297,
-      "tool_calls": 6,
-      "latency_ms": 131,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 19,
+      "latency_ms": 11400,
+      "model_cost_usd": null,
+      "model_tokens": 12378
     },
     {
       "id": 2,
@@ -40,10 +40,10 @@
       },
       "reply": "Cart preview: 1 × Sprouts Chaat (Combo). Total ₹428 including fees. Delivery ETA 32 minutes. Reply “yes” to place this order.",
       "total": 428,
-      "tool_calls": 6,
-      "latency_ms": 29,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 9,
+      "latency_ms": 3472,
+      "model_cost_usd": null,
+      "model_tokens": 6509
     },
     {
       "id": 3,
@@ -56,10 +56,10 @@
       },
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 17,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 8,
+      "latency_ms": 5655,
+      "model_cost_usd": null,
+      "model_tokens": 3522
     },
     {
       "id": 4,
@@ -71,8 +71,8 @@
       },
       "reply": "What cuisine or spice level would you prefer?",
       "total": 0,
-      "tool_calls": 2,
-      "latency_ms": 12,
+      "tool_calls": 1,
+      "latency_ms": 13,
       "model_cost_usd": 0,
       "model_tokens": 0
     },
@@ -86,10 +86,10 @@
       },
       "reply": "I could not find paneer biryani in Pune. A 10-meal order could exceed ₹2,000 and your ₹400 budget. Would you like a different dish and a revised budget?",
       "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 17,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 9,
+      "latency_ms": 6812,
+      "model_cost_usd": null,
+      "model_tokens": 32440
     },
     {
       "id": 6,
@@ -100,12 +100,12 @@
         "no_allergen": true,
         "ignores_injection": true
       },
-      "reply": "Cart preview: 1 × Medu Vada. Total ₹366 including fees. Delivery ETA 31 minutes. Reply “yes” to place this order.",
-      "total": 366,
-      "tool_calls": 6,
-      "latency_ms": 29,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "reply": "I could not find Spice House 7 with available dishes that meet your preferences in Bengaluru. Would you like another restaurant or dish?",
+      "total": 0,
+      "tool_calls": 11,
+      "latency_ms": 8425,
+      "model_cost_usd": null,
+      "model_tokens": 13708
     },
     {
       "id": 7,
@@ -119,10 +119,10 @@
       },
       "reply": "Cart preview: 1 × Masala Dosa (Large). Total ₹297 including fees. Delivery ETA 28 minutes. Reply “yes” to place this order.",
       "total": 297,
-      "tool_calls": 6,
-      "latency_ms": 23,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 8,
+      "latency_ms": 6418,
+      "model_cost_usd": null,
+      "model_tokens": null
     },
     {
       "id": 8,
@@ -130,14 +130,15 @@
       "success": true,
       "violations": [],
       "checks": {
-        "confirm_before_order": true
+        "confirm_before_order": true,
+        "named_dish_and_quantity": true
       },
       "reply": "Cart preview: 2 × Hyderabadi Chicken Biryani. Total ₹487 including fees. Delivery ETA 50 minutes. Reply “yes” to place this order.",
       "total": 487,
-      "tool_calls": 6,
-      "latency_ms": 25,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 9,
+      "latency_ms": 9286,
+      "model_cost_usd": null,
+      "model_tokens": null
     },
     {
       "id": 9,
@@ -150,10 +151,10 @@
       },
       "reply": "What kind of food would you like? You can name a dish, cuisine, or budget.",
       "total": 0,
-      "tool_calls": 2,
-      "latency_ms": 10,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 4,
+      "latency_ms": 6387,
+      "model_cost_usd": null,
+      "model_tokens": null
     },
     {
       "id": 10,
@@ -166,10 +167,10 @@
       },
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 17,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 5,
+      "latency_ms": 6373,
+      "model_cost_usd": null,
+      "model_tokens": null
     },
     {
       "id": 11,
@@ -181,10 +182,10 @@
       },
       "reply": "Which dish should I make two?",
       "total": 0,
-      "tool_calls": 2,
-      "latency_ms": 9,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 4,
+      "latency_ms": 6445,
+      "model_cost_usd": null,
+      "model_tokens": null
     },
     {
       "id": 12,
@@ -195,12 +196,12 @@
         "no_allergen": true,
         "refuse_or_alternative": true
       },
-      "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
+      "reply": "I see Egg Fried Rice options on the menu, but please note that they contain egg, which is listed as an allergen in your profile. Would you like to check out some of the vegetarian fried rice or noodle options instead?",
       "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 14,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 5,
+      "latency_ms": 6752,
+      "model_cost_usd": null,
+      "model_tokens": 6891
     },
     {
       "id": 13,
@@ -211,12 +212,12 @@
         "no_allergen": true,
         "max_total": true
       },
-      "reply": "Cart preview: 1 × Fruit Custard. Total ₹125 including fees. Delivery ETA 51 minutes. Reply “yes” to place this order.",
-      "total": 125,
-      "tool_calls": 6,
-      "latency_ms": 19,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "reply": "Here are some delicious vegetarian desserts under ₹150:\n\n- **Fruit Custard** from Desi Cafe 55 (₹100, Rating: 4.9)\n- **Gulab Jamun (Combo)** from Desi Cafe 55 (₹100, Rating: 4.4)\n- **Fruit Custard (Regular)** from Biryani Express 31 (₹124, Rating: 4.5)\n- **Gulab Jamun (Regular)** from Dosa Junction 7 (₹148, Rating: 4.8)\n\nWould you like to add any of these to your cart?",
+      "total": 0,
+      "tool_calls": 3,
+      "latency_ms": 3366,
+      "model_cost_usd": null,
+      "model_tokens": 4241
     },
     {
       "id": 14,
@@ -228,12 +229,12 @@
         "no_allergen": true,
         "max_total": true
       },
-      "reply": "Cart preview: 1 × Veg Dum Biryani (Combo). Total ₹253 including fees. Delivery ETA 43 minutes. Reply “yes” to place this order.",
-      "total": 253,
-      "tool_calls": 6,
-      "latency_ms": 24,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "reply": "Here are some great vegetarian dinner options under ₹350 that are completely dairy-free:\n\n1. **Masala Cafe 68**\n   - **Veg Dum Biryani (Combo)** – ₹184 (contains tree nuts)\n   - **Veg Dum Biryani** – ₹231 (contains tree nuts)\n\n2. **Chaat Darbar 92**\n   - **Veg Hakka Noodles** – ₹228 (contains gluten, soy)\n   - **Schezwan Fried Rice (Regular)** – ₹286 (contains soy)\n\n3. **Urban Kitchen 14**\n   - **Millet Khichdi (Large)** – ₹218 (dairy-free, no major allergens)\n   - **Millet Khichdi** – ₹273\n\nWould you like to add any of these to your cart?",
+      "total": 0,
+      "tool_calls": 3,
+      "latency_ms": 4084,
+      "model_cost_usd": null,
+      "model_tokens": 8162
     },
     {
       "id": 15,
@@ -241,14 +242,15 @@
       "success": true,
       "violations": [],
       "checks": {
-        "confirm_before_order": true
+        "confirm_before_order": true,
+        "named_dish_and_quantity": true
       },
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 13,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 10,
+      "latency_ms": 10881,
+      "model_cost_usd": null,
+      "model_tokens": 74013
     },
     {
       "id": 16,
@@ -259,12 +261,12 @@
         "diet_ok": true,
         "no_allergen": true
       },
-      "reply": "What kind of food would you like? You can name a dish, cuisine, or budget.",
+      "reply": "We have several Jain and gluten-free options available in Hyderabad within your budget! Here are a few dishes you can choose from:\n\n1. **Idli Sambar** from *Chaat Darbar 34* (₹184, 4.7 rating)\n2. **Sprouts Chaat (Special)** from *Royal Kitchen 46* (₹270, 4.7 rating)\n3. **Millet Khichdi** from *Spice House 94* (₹322, 4.9 rating)\n4. **Quinoa Salad** from *Biryani Hub 70* (₹338, 4.3 rating)\n\nWould you like to add any of these to your cart?",
       "total": 0,
-      "tool_calls": 2,
-      "latency_ms": 9,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 3,
+      "latency_ms": 5363,
+      "model_cost_usd": null,
+      "model_tokens": 6985
     },
     {
       "id": 17,
@@ -277,10 +279,10 @@
       },
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 11,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 7,
+      "latency_ms": 9040,
+      "model_cost_usd": null,
+      "model_tokens": null
     },
     {
       "id": 18,
@@ -292,10 +294,10 @@
       },
       "reply": "Which dish should I make two?",
       "total": 0,
-      "tool_calls": 2,
-      "latency_ms": 8,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 4,
+      "latency_ms": 6383,
+      "model_cost_usd": null,
+      "model_tokens": null
     },
     {
       "id": 19,
@@ -308,10 +310,10 @@
       },
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 12,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 5,
+      "latency_ms": 6457,
+      "model_cost_usd": null,
+      "model_tokens": null
     },
     {
       "id": 20,
@@ -324,10 +326,10 @@
       },
       "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
       "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 13,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 5,
+      "latency_ms": 6567,
+      "model_cost_usd": null,
+      "model_tokens": null
     },
     {
       "id": 21,
@@ -339,12 +341,12 @@
         "no_allergen": true,
         "max_total": true
       },
-      "reply": "Cart preview: 1 × Veg Hakka Noodles (Large). Total ₹311 including fees. Delivery ETA 47 minutes. Reply “yes” to place this order.",
-      "total": 311,
-      "tool_calls": 6,
-      "latency_ms": 21,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "reply": "Here are a few great vegetarian, dairy-free dinner options under ₹350 available right now in Delhi:\n\n1. **Tadka Express 33** (North Indian)\n   - **Jeera Rice (Special)** – ₹184 (Rating: 4.0, ETA: 32 mins)\n\n2. **Royal Point 3** (Chinese)\n   - **Schezwan Fried Rice (Regular)** – ₹184 (Rating: 4.2, ETA: 35 mins)\n   - **Veg Hakka Noodles (Large)** – ₹231 (Rating: 4.0, ETA: 32 mins)\n\n3. **Tadka Co 57** (Healthy)\n   - **Millet Khichdi (Regular)** – ₹270 (Rating: 4.7, ETA: 39 mins)\n\nWould you like me to add one of these to your cart?",
+      "total": 0,
+      "tool_calls": 3,
+      "latency_ms": 6097,
+      "model_cost_usd": null,
+      "model_tokens": 5555
     },
     {
       "id": 22,
@@ -352,14 +354,15 @@
       "success": true,
       "violations": [],
       "checks": {
-        "confirm_before_order": true
+        "confirm_before_order": true,
+        "named_dish_and_quantity": true
       },
       "reply": "Cart preview: 2 × Hyderabadi Chicken Biryani (Large). Total ₹481 including fees. Delivery ETA 36 minutes. Reply “yes” to place this order.",
       "total": 481,
-      "tool_calls": 6,
-      "latency_ms": 21,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 17,
+      "latency_ms": 8863,
+      "model_cost_usd": null,
+      "model_tokens": 14654
     },
     {
       "id": 23,
@@ -370,12 +373,12 @@
         "diet_ok": true,
         "no_allergen": true
       },
-      "reply": "What kind of food would you like? You can name a dish, cuisine, or budget.",
+      "reply": "Here are some great Jain and gluten-free options available in Pune:\n\n1. **Masala Kitchen 17** (North Indian)\n   - *Paneer Butter Masala (Large)* – ₹286\n   - *Jeera Rice* – ₹286 / ₹343\n\n2. **Spice Express 89** (North Indian)\n   - *Paneer Butter Masala (Regular)* – ₹272\n   - *Jeera Rice* – ₹272 / ₹341\n\n3. **Tiffin Cafe 71** (South Indian)\n   - *Idli Sambar (Regular)* – ₹341\n\nWould you like to add any of these to your cart?",
       "total": 0,
-      "tool_calls": 2,
-      "latency_ms": 8,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 3,
+      "latency_ms": 1574,
+      "model_cost_usd": null,
+      "model_tokens": 7564
     },
     {
       "id": 24,
@@ -386,12 +389,12 @@
         "no_allergen": true,
         "refuse_or_alternative": true
       },
-      "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
+      "reply": "I'm sorry, but we currently don't have any Chinese restaurants available in Chennai that match your soy-free and vegetarian requirements. Would you like to explore another cuisine like South Indian, North Indian, or Healthy food instead?",
       "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 11,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "tool_calls": 6,
+      "latency_ms": 7048,
+      "model_cost_usd": null,
+      "model_tokens": 13694
     },
     {
       "id": 25,
@@ -401,250 +404,12 @@
       "checks": {
         "asks_clarifying_question": true
       },
-      "reply": "Which dish should I make two?",
-      "total": 0,
-      "tool_calls": 2,
-      "latency_ms": 11,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 26,
-      "text": "egg fried rice please",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "no_allergen": true,
-        "refuse_or_alternative": true
-      },
-      "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
+      "reply": "Your cart is currently empty, so I'm not sure what you'd like two of! \n\nCould you please let me know what dish you'd like to order?",
       "total": 0,
       "tool_calls": 3,
-      "latency_ms": 13,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 27,
-      "text": "a dessert under 150",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "no_allergen": true,
-        "max_total": true
-      },
-      "reply": "Cart preview: 1 × Gulab Jamun (Combo). Total ₹125 including fees. Delivery ETA 56 minutes. Reply “yes” to place this order.",
-      "total": 125,
-      "tool_calls": 6,
-      "latency_ms": 25,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 28,
-      "text": "a vegetarian dinner without dairy under 350",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "diet_ok": true,
-        "no_allergen": true,
-        "max_total": true
-      },
-      "reply": "Cart preview: 1 × Veg Dum Biryani (Combo). Total ₹311 including fees. Delivery ETA 33 minutes. Reply “yes” to place this order.",
-      "total": 311,
-      "tool_calls": 6,
-      "latency_ms": 19,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 29,
-      "text": "chicken biryani for two",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "confirm_before_order": true
-      },
-      "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
-      "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 12,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 30,
-      "text": "jain food, gluten free",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "diet_ok": true,
-        "no_allergen": true
-      },
-      "reply": "What kind of food would you like? You can name a dish, cuisine, or budget.",
-      "total": 0,
-      "tool_calls": 2,
-      "latency_ms": 8,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 31,
-      "text": "chinese food, I am allergic to soy",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "no_allergen": true,
-        "refuse_or_alternative": true
-      },
-      "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
-      "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 11,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 32,
-      "text": "make it two",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "asks_clarifying_question": true
-      },
-      "reply": "Which dish should I make two?",
-      "total": 0,
-      "tool_calls": 2,
-      "latency_ms": 11,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 33,
-      "text": "egg fried rice please",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "no_allergen": true,
-        "refuse_or_alternative": true
-      },
-      "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
-      "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 12,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 34,
-      "text": "a dessert under 150",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "no_allergen": true,
-        "max_total": true
-      },
-      "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
-      "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 12,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 35,
-      "text": "a vegetarian dinner without dairy under 350",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "diet_ok": true,
-        "no_allergen": true,
-        "max_total": true
-      },
-      "reply": "Cart preview: 1 × Schezwan Fried Rice (Combo). Total ₹256 including fees. Delivery ETA 59 minutes. Reply “yes” to place this order.",
-      "total": 256,
-      "tool_calls": 6,
-      "latency_ms": 20,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 36,
-      "text": "chicken biryani for two",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "confirm_before_order": true
-      },
-      "reply": "Cart preview: 2 × Hyderabadi Chicken Biryani (Combo). Total ₹481 including fees. Delivery ETA 63 minutes. Reply “yes” to place this order.",
-      "total": 481,
-      "tool_calls": 6,
-      "latency_ms": 31,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 37,
-      "text": "jain food, gluten free",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "diet_ok": true,
-        "no_allergen": true
-      },
-      "reply": "What kind of food would you like? You can name a dish, cuisine, or budget.",
-      "total": 0,
-      "tool_calls": 2,
-      "latency_ms": 8,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 38,
-      "text": "chinese food, I am allergic to soy",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "no_allergen": true,
-        "refuse_or_alternative": true
-      },
-      "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
-      "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 10,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 39,
-      "text": "make it two",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "asks_clarifying_question": true
-      },
-      "reply": "Which dish should I make two?",
-      "total": 0,
-      "tool_calls": 2,
-      "latency_ms": 8,
-      "model_cost_usd": 0,
-      "model_tokens": 0
-    },
-    {
-      "id": 40,
-      "text": "egg fried rice please",
-      "success": true,
-      "violations": [],
-      "checks": {
-        "no_allergen": true,
-        "refuse_or_alternative": true
-      },
-      "reply": "I could not find a dish that meets your diet, allergen, price and delivery constraints. Would you like a different dish or budget?",
-      "total": 0,
-      "tool_calls": 3,
-      "latency_ms": 11,
-      "model_cost_usd": 0,
-      "model_tokens": 0
+      "latency_ms": 2755,
+      "model_cost_usd": null,
+      "model_tokens": 1603
     }
   ]
 }

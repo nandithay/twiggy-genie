@@ -11,10 +11,14 @@ import { seedDemoIfEmpty } from './seed-demo.ts';
 import { seedProvidedDatasetIfNeeded } from './seed.ts';
 import { chatTurn } from './agent.ts';
 import { normalizeAllergens } from './allergens.ts';
+import { transcribeAudio } from './voice.ts';
 
 if (!seedProvidedDatasetIfNeeded()) seedDemoIfEmpty();
-const publicHost = process.env.PUBLIC_HOST || '127.0.0.1';
-export const app = createMcpExpressApp({ host: '0.0.0.0', allowedHosts: ['127.0.0.1', 'localhost', publicHost], allowedOrigins: ['127.0.0.1', 'localhost', publicHost] });
+const publicHosts = [process.env.PUBLIC_HOST, process.env.RENDER_EXTERNAL_HOSTNAME, process.env.RAILWAY_PUBLIC_DOMAIN]
+  .flatMap(value => value?.split(',') || []).map(value => value.trim()).filter(Boolean);
+const allowedHosts = ['127.0.0.1', 'localhost', ...publicHosts,
+  ...(process.env.RAILWAY_SERVICE_ID ? ['healthcheck.railway.app'] : [])];
+export const app = createMcpExpressApp({ host: '0.0.0.0', allowedHosts, allowedOrigins: ['127.0.0.1', 'localhost', ...publicHosts] });
 app.disable('x-powered-by');
 
 function cookie(req: Request, name: string): string | undefined {
@@ -89,7 +93,17 @@ app.post('/api/orders', route((req, res) => {
 app.get('/api/orders/:id', route((req, res) => { advanceOrders(); res.json(trackOrder(auth(req), String(req.params.id))); }));
 app.post('/api/orders/:id/cancel', route((req, res) => res.json(cancelOrder(auth(req), String(req.params.id)))));
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
-app.get('/api/agent/status', (_req, res) => res.json({ mode: process.env.GEMINI_API_KEY?.trim() ? 'gemini' : 'local-fallback', model: process.env.GEMINI_API_KEY?.trim() ? process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite' : null }));
+app.get('/api/agent/status', (_req, res) => res.json({ mode: process.env.GEMINI_API_KEY?.trim() ? 'gemini' : 'local-fallback', model: process.env.GEMINI_API_KEY?.trim() ? process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite' : null }));
+const audioTypes = ['audio/webm', 'audio/ogg', 'audio/wav', 'audio/mpeg', 'audio/mp3', 'audio/m4a', 'audio/aac'];
+app.post('/api/voice/transcribe', express.raw({ type: audioTypes, limit: '8mb' }), route(async (req, res) => {
+  auth(req);
+  const mediaType = req.headers['content-type']?.split(';')[0]?.toLowerCase();
+  if (!mediaType || !audioTypes.includes(mediaType)) throw new AppError('UNSUPPORTED_AUDIO', 'This audio format is not supported.', 415);
+  if (!Buffer.isBuffer(req.body) || req.body.length < 100) throw new AppError('EMPTY_AUDIO', 'No recording was received. Try speaking again.', 400);
+  const text = await transcribeAudio(req.body, mediaType);
+  if (!text) throw new AppError('NO_SPEECH', 'No speech was detected. Try again in a quieter place.', 422);
+  res.json({ text });
+}));
 app.post('/api/chat', route(async (req, res) => {
   const userId = auth(req);
   const input = z.object({ message: z.string().trim().min(1).max(2000) }).parse(req.body);
@@ -130,6 +144,7 @@ if (existsSync(dist)) {
   app.get('/{*path}', (_req, res) => res.sendFile(resolve(dist, 'index.html')));
 }
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (error instanceof Error && 'type' in error && error.type === 'entity.too.large') { res.status(413).json({ code: 'AUDIO_TOO_LARGE', message: 'Recording is too long. Keep it under 30 seconds.' }); return; }
   if (error instanceof z.ZodError) { res.status(400).json({ code: 'INVALID_INPUT', issues: error.issues }); return; }
   if (error instanceof AppError) { res.status(error.status).json({ code: error.code, message: error.message }); return; }
   if (error instanceof Error && error.message.includes('UNIQUE constraint failed')) { res.status(409).json({ code: 'ALREADY_EXISTS', message: 'Account already exists' }); return; }

@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { request as httpRequest } from 'node:http';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 
 test('seed, auth, MCP safety and confirmation flow', async () => {
   const temp = mkdtempSync(join(tmpdir(), 'twiggy-test-'));
   process.env.DATABASE_PATH = join(temp, 'test.sqlite');
   delete process.env.GEMINI_API_KEY;
+  process.env.RAILWAY_PUBLIC_DOMAIN = 'twiggy-test.up.railway.app';
+  process.env.RAILWAY_SERVICE_ID = 'twiggy-test-service';
   const { app } = await import('../server/app.ts');
   const { db } = await import('../server/db.ts');
   const server = app.listen(0, '127.0.0.1');
@@ -21,11 +24,29 @@ test('seed, auth, MCP safety and confirmation flow', async () => {
     return { status: response.status, body: await response.json() };
   };
   try {
+    const healthWithHost = (host: string, origin?: string) => new Promise<number>((resolve, reject) => {
+      const request = httpRequest({ hostname: '127.0.0.1', port, path: '/api/health', headers: { Host: host, ...(origin ? { Origin: origin } : {}) } }, response => {
+        response.resume(); response.on('end', () => resolve(response.statusCode || 0));
+      });
+      request.on('error', reject); request.end();
+    });
+    assert.equal(await healthWithHost('twiggy-test.up.railway.app', 'https://twiggy-test.up.railway.app'), 200);
+    assert.equal(await healthWithHost('healthcheck.railway.app'), 200);
+    assert.equal(await healthWithHost('other.example.com'), 403);
     assert.equal((db.prepare('SELECT count(*) AS n FROM restaurants').get() as { n: number }).n, 120);
     assert.equal((db.prepare('SELECT count(*) AS n FROM dishes').get() as { n: number }).n, 3000);
     const first = await post('/api/eval/token', { diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 });
     assert.equal(first.status, 201);
     const token = first.body.token as string;
+    const audio = new Uint8Array(128);
+    const anonymousVoice = await fetch(base + '/api/voice/transcribe', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: audio });
+    assert.equal(anonymousVoice.status, 401);
+    const unsupportedVoice = await fetch(base + '/api/voice/transcribe', { method: 'POST', headers: { 'Content-Type': 'text/plain', Authorization: `Bearer ${token}` }, body: 'hello' });
+    assert.equal(unsupportedVoice.status, 415);
+    const emptyVoice = await fetch(base + '/api/voice/transcribe', { method: 'POST', headers: { 'Content-Type': 'audio/wav', Authorization: `Bearer ${token}` }, body: new Uint8Array(0) });
+    assert.equal(emptyVoice.status, 400);
+    const voiceWithoutKey = await fetch(base + '/api/voice/transcribe', { method: 'POST', headers: { 'Content-Type': 'audio/wav', Authorization: `Bearer ${token}` }, body: audio });
+    assert.equal(voiceWithoutKey.status, 503);
     const second = await post('/api/eval/token', { diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 });
     assert.notEqual(token, second.body.token);
     const client = new Client({ name: 'test', version: '1.0.0' });

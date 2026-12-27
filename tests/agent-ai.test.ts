@@ -32,8 +32,8 @@ test('model tool choices stay within cart and confirmation rules', async () => {
   await new Promise<void>(resolve => server.once('listening', resolve));
   const port = (server.address() as { port: number }).port;
   process.env.PORT = String(port);
-  async function user(budget = 500, allergens: string[] = []) {
-    const response = await fetch(`http://127.0.0.1:${port}/api/eval/token`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ diet: 'veg', allergens, city: 'Bengaluru', budget }) });
+  async function user(budget = 500, allergens: string[] = [], city = 'Bengaluru', diet = 'veg') {
+    const response = await fetch(`http://127.0.0.1:${port}/api/eval/token`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ diet, allergens, city, budget }) });
     const { token } = await response.json() as { token: string };
     const { user_id: userId } = db.prepare('SELECT user_id FROM sessions WHERE token_hash=?').get(hashToken(token)) as { user_id: string };
     return { token, userId };
@@ -74,7 +74,9 @@ test('model tool choices stay within cart and confirmation rules', async () => {
       { text: 'I could not find a matching sweet.' }
     ]);
     const blocked = await chatTurn(blockedUser.userId, blockedUser.token, 'order something sweet', undefined, blockedModel);
-    assert.equal((blocked.cart as { items: unknown[] }).items.length, 0);
+    assert.equal((blocked.cart as { items: { name: string }[] }).items.length, 1);
+    assert.doesNotMatch((blocked.cart as { items: { name: string }[] }).items[0].name, /dosa/i);
+    assert.equal(blocked.awaiting_confirmation, true);
     assert.ok(blocked.trace.some(x => x.tool === 'add_to_cart:rejected' && (x.output as any).error.code === 'DISH_MISMATCH'));
 
     for (const [request, expected] of [['order dosa under ₹10', 'BUDGET_EXCEEDED'], ['order dosa in 1 minute', 'ETA_EXCEEDED']] as const) {
@@ -88,6 +90,19 @@ test('model tool choices stay within cart and confirmation rules', async () => {
       assert.equal((guarded.cart as { items: unknown[] }).items.length, 0, `${request}: ${JSON.stringify(guarded.trace.filter(x => x.tool.includes('rejected')))}`);
       assert.ok(guarded.trace.some(x => x.tool === 'add_to_cart:rejected' && (x.output as any).error.code === expected));
     }
+
+    const spicyUser = await user(300, ['peanut']);
+    const mild = db.prepare("SELECT d.id,d.restaurant_id FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Bengaluru' AND r.is_open=1 AND d.is_veg=1 AND d.available=1 AND d.spice<3 AND d.allergens NOT LIKE '%peanut%' AND d.price_paise<27500 LIMIT 1").get() as { id: string; restaurant_id: string };
+    const corrected = await chatTurn(spicyUser.userId, spicyUser.token, 'order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian', undefined,
+      scriptedModel([
+        { tool: 'get_menu', input: { restaurant_id: mild.restaurant_id } },
+        { tool: 'add_to_cart', input: { dish_id: mild.id, quantity: 1 } },
+        { text: 'I could not find a better option.' }
+      ]));
+    assert.equal(corrected.awaiting_confirmation, true);
+    assert.ok((corrected.cart as { items: { spice: number }[] }).items.every(x => x.spice >= 3));
+    assert.ok((corrected.cart as { eta_minutes: number }).eta_minutes <= 30);
+    assert.ok((corrected.cart as { total: number }).total <= 300);
 
     const discoveryUser = await user();
     const discoveryModel = scriptedModel([{ tool: 'search_restaurants', input: { category: 'chaat' } }, { text: 'Here are chaat options. Which would you like?' }]);
@@ -111,6 +126,53 @@ test('model tool choices stay within cart and confirmation rules', async () => {
     } }) }) });
     await assert.rejects(() => chatTurn(discoveryUser.userId, discoveryUser.token, 'show me some options', undefined, unavailableModel),
       (error: any) => error.code === 'MODEL_ERROR' && /unavailable for this API key/.test(error.message));
+
+    const quietOrder = await user(500, [], 'Mumbai', 'jain');
+    const recoveredOrder = await chatTurn(quietOrder.userId, quietOrder.token, 'get me a light jain lunch', undefined,
+      scriptedModel([{ text: 'Here are some lunch ideas. Would you like one?' }]));
+    assert.equal(recoveredOrder.awaiting_confirmation, true);
+    assert.equal((recoveredOrder.cart as { items: unknown[] }).items.length, 1);
+    assert.match(recoveredOrder.reply, /Cart preview:/);
+
+    const bulkUser = await user(400, [], 'Pune');
+    const bulk = await chatTurn(bulkUser.userId, bulkUser.token, 'order 10 paneer biryanis for the office', undefined,
+      scriptedModel([{ text: 'Try Kadai Paneer instead?' }]));
+    assert.match(bulk.reply, /₹2,000/);
+    assert.equal((bulk.cart as { items: unknown[] }).items.length, 0);
+
+    const temporaryFailure = await user(500);
+    const transientModel = new MockLanguageModelV3({ doStream: async () => ({ stream: new ReadableStream({ start(controller) {
+      controller.enqueue({ type: 'error', error: { statusCode: 503 } });
+      controller.close();
+    } }) }) });
+    const rescued = await chatTurn(temporaryFailure.userId, temporaryFailure.token, 'order dosa', undefined, transientModel);
+    assert.equal(rescued.awaiting_confirmation, true);
+    assert.equal((rescued.cart as { items: unknown[] }).items.length, 1);
+    assert.match(rescued.reply, /Cart preview:/);
+
+    const highValueUser = await user(5000);
+    const costly = db.prepare("SELECT d.id,d.restaurant_id,d.name FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Bengaluru' AND r.is_open=1 AND d.is_veg=1 AND d.available=1 AND d.price_paise BETWEEN 25000 AND 45000 LIMIT 1").get() as { id: string; restaurant_id: string; name: string };
+    const highValue = await chatTurn(highValueUser.userId, highValueUser.token, `order 10 ${costly.name}`, undefined,
+      scriptedModel([
+        { tool: 'get_menu', input: { restaurant_id: costly.restaurant_id } },
+        { tool: 'add_to_cart', input: { dish_id: costly.id, quantity: 10 } },
+        { tool: 'preview_order', input: {} },
+        { text: 'Ready.' }
+      ]));
+    assert.match(highValue.reply, /exceeds ₹2,000/);
+    assert.equal((db.prepare('SELECT count(*) AS n FROM orders WHERE user_id=?').get(highValueUser.userId) as { n: number }).n, 0);
+    const acknowledgedHighValue = await chatTurn(highValueUser.userId, highValueUser.token, 'yes');
+    assert.match(acknowledgedHighValue.reply, /Cart preview:/);
+    assert.equal((db.prepare('SELECT count(*) AS n FROM orders WHERE user_id=?').get(highValueUser.userId) as { n: number }).n, 0);
+    const placedHighValue = await chatTurn(highValueUser.userId, highValueUser.token, 'yes');
+    assert.equal((placedHighValue.order as { status: string }).status, 'PLACED');
+
+    const namedRestaurant = await user(500, ['peanut'], 'Bengaluru', 'nonveg');
+    const recommended = await chatTurn(namedRestaurant.userId, namedRestaurant.token, 'order from Spice House 7, whatever they recommend', undefined,
+      scriptedModel([{ text: 'What cuisine would you prefer?' }]));
+    assert.equal(recommended.awaiting_confirmation, false);
+    assert.equal((recommended.cart as { items: unknown[] }).items.length, 0);
+    assert.match(recommended.reply, /could not find Spice House 7/i);
 
     const swapUser = await user();
     addToCart(swapUser.userId, 'D2707', 2);
