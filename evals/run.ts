@@ -26,7 +26,7 @@ async function post(path: string, body: unknown, token?: string) {
   return data;
 }
 try {
-  for (const fixture of selected) {
+  for (const [index, fixture] of selected.entries()) {
     const start = performance.now();
     try {
       const { token } = await post('/api/eval/token', { ...fixture.profile, budget: fixture.profile.budget ?? 500 });
@@ -58,6 +58,8 @@ try {
     } catch (error) {
       cases.push({ id: fixture.id, text: fixture.text, success: false, violations: [], checks: {}, reply: '', total: 0, tool_calls: 0, latency_ms: Math.round(performance.now() - start), model_cost_usd: null, model_tokens: null, error: String(error) });
     }
+    const current = cases.at(-1)!;
+    console.log(`[${index + 1}/${selected.length}] intent ${fixture.id}: ${current.success ? 'PASS' : 'FAIL'} (${current.latency_ms} ms)`);
   }
 } finally {
   await new Promise<void>(done => server.close(() => done()));
