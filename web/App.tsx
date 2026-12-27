@@ -76,7 +76,12 @@ function ChatApp({ profile, onLogout }: { profile: Profile; onLogout: () => void
   const [showTrace, setShowTrace] = useState(true);
   const [agentMode, setAgentMode] = useState<'gemini' | 'local-fallback' | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
-  useEffect(() => { api<Cart>('/api/cart').then(setCart).catch(() => {}); }, []);
+  useEffect(() => {
+    const refresh = () => api<Cart>('/api/cart').then(setCart).catch(() => {});
+    refresh();
+    const timer = setInterval(refresh, 5000);
+    return () => clearInterval(timer);
+  }, []);
   useEffect(() => { api<{ mode: 'gemini' | 'local-fallback' }>('/api/agent/status').then(result => setAgentMode(result.mode)).catch(() => {}); }, []);
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, busy]);
   useEffect(() => {
@@ -116,7 +121,10 @@ function ChatApp({ profile, onLogout }: { profile: Profile; onLogout: () => void
           if (event === 'error') throw new Error(data.message || 'Genie could not respond');
         }
       }
-    } catch (e) { setError(e instanceof Error ? e.message : 'Genie could not respond'); }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Genie could not respond');
+      api<Cart>('/api/cart').then(setCart).catch(() => {});
+    }
     finally { setBusy(false); }
   }
   async function remove(item: CartItem) {

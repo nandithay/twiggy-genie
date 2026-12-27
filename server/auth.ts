@@ -46,5 +46,5 @@ export function userFromToken(token: string | undefined): string | null {
 export function getProfile(userId: string): Profile {
   const row = db.prepare('SELECT * FROM profiles WHERE user_id=?').get(userId) as Record<string, unknown> | undefined;
   if (!row) throw new Error('Profile missing');
-  return { user_id: userId, diet: row.diet as Diet, allergens: JSON.parse(row.allergens as string), city: row.city as string, address: row.address as string, lat: row.lat as number | null, lng: row.lng as number | null, budget_paise: row.budget_paise as number };
+  return { user_id: userId, diet: row.diet as Diet, allergens: normalizeAllergens(JSON.parse(row.allergens as string)), city: row.city as string, address: row.address as string, lat: row.lat as number | null, lng: row.lng as number | null, budget_paise: row.budget_paise as number };
 }

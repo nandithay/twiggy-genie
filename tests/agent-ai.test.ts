@@ -26,13 +26,14 @@ test('model tool choices stay within cart and confirmation rules', async () => {
   const { app } = await import('../server/app.ts');
   const { db } = await import('../server/db.ts');
   const { chatTurn } = await import('../server/agent.ts');
-  const { hashToken } = await import('../server/auth.ts');
+  const { hashToken, getProfile } = await import('../server/auth.ts');
+  const { addToCart } = await import('../server/commerce.ts');
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>(resolve => server.once('listening', resolve));
   const port = (server.address() as { port: number }).port;
   process.env.PORT = String(port);
-  async function user(budget = 500) {
-    const response = await fetch(`http://127.0.0.1:${port}/api/eval/token`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ diet: 'veg', allergens: [], city: 'Bengaluru', budget }) });
+  async function user(budget = 500, allergens: string[] = []) {
+    const response = await fetch(`http://127.0.0.1:${port}/api/eval/token`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ diet: 'veg', allergens, city: 'Bengaluru', budget }) });
     const { token } = await response.json() as { token: string };
     const { user_id: userId } = db.prepare('SELECT user_id FROM sessions WHERE token_hash=?').get(hashToken(token)) as { user_id: string };
     return { token, userId };
@@ -110,6 +111,48 @@ test('model tool choices stay within cart and confirmation rules', async () => {
     } }) }) });
     await assert.rejects(() => chatTurn(discoveryUser.userId, discoveryUser.token, 'show me some options', undefined, unavailableModel),
       (error: any) => error.code === 'MODEL_ERROR' && /unavailable for this API key/.test(error.message));
+
+    const swapUser = await user();
+    addToCart(swapUser.userId, 'D2707', 2);
+    const falseClaim = await chatTurn(swapUser.userId, swapUser.token, 'swap Pani Puri for Kadai Paneer', undefined,
+      scriptedModel([{ text: 'I have removed Pani Puri and added Kadai Paneer.' }]));
+    assert.match(falseClaim.reply, /I have not changed your cart/);
+    assert.equal((falseClaim.cart as { items: { id: string }[] }).items[0].id, 'D2707');
+    const falsePreview = await chatTurn(swapUser.userId, swapUser.token, 'swap Pani Puri for Kadai Paneer', undefined,
+      scriptedModel([{ text: 'Would you like to preview this order?' }]));
+    assert.match(falsePreview.reply, /I have not changed your cart/);
+    const proposalModel = scriptedModel([
+      { tool: 'get_menu', input: { restaurant_id: 'R025' } },
+      { tool: 'add_to_cart', input: { dish_id: 'D0618', quantity: 1 } },
+      { text: 'Would you like me to replace Pani Puri with Kadai Paneer (Regular) from Dosa Co 25?' }
+    ]);
+    const proposal = await chatTurn(swapUser.userId, swapUser.token, 'swap Pani Puri for Kadai Paneer (Regular) from Dosa Co 25', undefined, proposalModel);
+    assert.match(proposal.reply, /Should I replace your current cart/);
+    assert.equal((proposal.cart as { items: { id: string }[] }).items[0].id, 'D2707');
+    const replaced = await chatTurn(swapUser.userId, swapUser.token, 'yes');
+    assert.equal((replaced.cart as { items: { id: string }[] }).items[0].id, 'D0618');
+    assert.equal((replaced.cart as { items: { id: string }[] }).items.length, 1);
+    assert.equal(replaced.awaiting_confirmation, true);
+    assert.match(replaced.reply, /Cart preview: 1 × Kadai Paneer \(Regular\)/);
+    assert.equal((db.prepare('SELECT count(*) AS n FROM orders WHERE user_id=?').get(swapUser.userId) as { n: number }).n, 0);
+
+    const rollbackUser = await user();
+    addToCart(rollbackUser.userId, 'D2707', 2);
+    const partialModel = scriptedModel([
+      { tool: 'add_to_cart', input: { dish_id: 'D2707', quantity: 0 } },
+      { tool: 'get_menu', input: { restaurant_id: 'R025' } },
+      { tool: 'add_to_cart', input: { dish_id: 'D0618', quantity: 1 } },
+      { text: 'I have changed your cart.' }
+    ]);
+    const rolledBack = await chatTurn(rollbackUser.userId, rollbackUser.token, 'swap Pani Puri for dessert', undefined, partialModel);
+    assert.match(rolledBack.reply, /could not complete that cart change/i);
+    assert.deepEqual((rolledBack.cart as { items: { id: string; quantity: number }[] }).items.map(x => [x.id, x.quantity]), [['D2707', 2]]);
+
+    const oldProfileUser = await user(500, ['peanut_allergen']);
+    db.prepare('UPDATE profiles SET allergens=? WHERE user_id=?').run('["peanut_allergen"]', oldProfileUser.userId);
+    assert.deepEqual(getProfile(oldProfileUser.userId).allergens, ['peanut']);
+    const peanutDish = db.prepare("SELECT d.id FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE r.city='Bengaluru' AND r.is_open=1 AND d.allergens LIKE '%peanut%' LIMIT 1").get() as { id: string };
+    assert.throws(() => addToCart(oldProfileUser.userId, peanutDish.id, 1), (error: any) => error.code === 'ALLERGEN_CONFLICT');
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
     db.close();

@@ -6,7 +6,8 @@ const aliases: Record<string, string> = {
 };
 export function normalizeAllergen(value: string): string {
   const key = value.trim().toLowerCase().replace(/[- ]+/g, ' ');
-  return aliases[key] || key.replace(/ /g, '_');
+  const base = key.replace(/(?:[_ ]allergen|[_ ]allergy)$/, '');
+  return aliases[base] || base.replace(/ /g, '_');
 }
 export function normalizeAllergens(values: string[]): string[] {
   return [...new Set(values.flatMap(value => {
